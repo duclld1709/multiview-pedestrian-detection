@@ -13,7 +13,8 @@ class frameDataset(VisionDataset):
     def __init__(self, base, train=True, transform=ToTensor(), target_transform=ToTensor(),
                  reID=False, grid_reduce=4, img_reduce=4, train_ratio=0.9, force_download=True,
                  drop_ratio=0, pseudo_cache=None, pseudo_conf_threshold=0.2,
-                 pseudo_sigma_m=0.5, pseudo_suppress_radius_m=1.0):
+                 pseudo_sigma_m=0.5, pseudo_suppress_radius_m=1.0,
+                 drop_set=None, unlabelled_frames=False):
         super().__init__(base.root, transform=transform, target_transform=target_transform)
 
         map_sigma, map_kernel_size = 20 / grid_reduce, 20
@@ -39,7 +40,10 @@ class frameDataset(VisionDataset):
                 raise ValueError("Pseudo cache must contain a 'detections' object keyed by frame and camera")
 
         # Images/calib stay under base.root; labels can come from a drop_* folder.
-        if drop_ratio > 0:
+        self._unlabelled_frames = bool(train and unlabelled_frames)  # [combined-removal]
+        if drop_set:  # [combined-removal] any folder under drop_annotations/ (overrides drop_ratio)
+            self.anno_dir = os.path.join(self.root, 'drop_annotations', drop_set, 'annotations_positions')
+        elif drop_ratio > 0:
             drop_tag = int(drop_ratio)  # 20.0 -> drop_20 (not drop_20.0)
             self.anno_dir = os.path.join(
                 self.root, 'drop_annotations', f'drop_{drop_tag}', 'annotations_positions'
@@ -106,13 +110,27 @@ class frameDataset(VisionDataset):
         np.savetxt(self.gt_fpath, og_gt, '%d')
 
     def download(self, frame_range):
-        for fname in sorted(os.listdir(self.anno_dir)):
+        # [combined-removal] --unlabelled_frames: a TRAIN frame without an annotation file in anno_dir is
+        # 'unlabelled' (unknown, NOT empty). Off: such frames are not listed (not trained on).
+        # On: they are listed by name, get no GT and only the frame-level pseudo loss (trainer.py).
+        self.unlabeled_frames = set()
+        self.unlabelled_frames_mode = self._unlabelled_frames
+        if self.unlabelled_frames_mode and self.pseudo_cache is None:
+            raise ValueError('--unlabelled_frames needs --use_pseudo_labels and --pseudo_cache')
+        _list_dir = os.path.join(self.root, 'annotations_positions') if self.unlabelled_frames_mode \
+            else self.anno_dir
+        for fname in sorted(os.listdir(_list_dir)):
             if not fname.endswith('.json'):
                 continue
             frame = int(fname.split('.')[0])
             if frame in frame_range:
-                with open(os.path.join(self.anno_dir, fname)) as json_file:
-                    all_pedestrians = json.load(json_file)
+                if os.path.isfile(os.path.join(self.anno_dir, fname)):
+                    with open(os.path.join(self.anno_dir, fname)) as json_file:
+                        all_pedestrians = json.load(json_file)
+                else:  # [combined-removal] unlabelled frame: its hidden labels are never read
+                    assert self.unlabelled_frames_mode
+                    all_pedestrians = []
+                    self.unlabeled_frames.add(frame)
                 i_s, j_s, v_s = [], [], []
                 head_row_cam_s, head_col_cam_s = [[] for _ in range(self.num_cam)], \
                                                  [[] for _ in range(self.num_cam)]
@@ -178,6 +196,8 @@ class frameDataset(VisionDataset):
         if self.pseudo_cache is None:
             return result
         pseudo_target, pseudo_weight = self._build_pseudo_targets(frame, map_gt)
+        if self.unlabelled_frames_mode:  # [combined-removal] 7th item: is this an unlabelled frame?
+            return result + (pseudo_target, pseudo_weight, torch.tensor(frame in self.unlabeled_frames))
         return result + (pseudo_target, pseudo_weight)
 
     def _build_pseudo_targets(self, frame, map_gt):

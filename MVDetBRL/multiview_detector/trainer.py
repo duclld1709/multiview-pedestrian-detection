@@ -70,9 +70,17 @@ class PerspectiveTrainer(BaseTrainer):
             map_res, imgs_res = self.model(data)
             t_f = time.time()
             t_forward += t_f - t_b
-            base_loss, pseudo_loss = self._loss_components(
-                map_res, map_gt, imgs_res, imgs_gt, data_loader.dataset,
-                pseudo_target, pseudo_weight)
+            # [combined-removal] unlabelled frame -> frame-level pseudo loss only, never GT background
+            unknown = batch[6] if len(batch) > 6 else None
+            is_unknown = unknown is not None and bool(unknown.any())
+            if is_unknown:
+                assert bool(unknown.all()), 'mixed labelled/unlabelled batch: run with batch_size 1'
+                base_loss = map_res.new_zeros(())
+                pseudo_loss = frame_pseudo_loss(map_res, pseudo_target, self.pseudo_loss_weight)
+            else:
+                base_loss, pseudo_loss = self._loss_components(
+                    map_res, map_gt, imgs_res, imgs_gt, data_loader.dataset,
+                    pseudo_target, pseudo_weight)
             loss = base_loss + pseudo_loss
             loss.backward()
             optimizer.step()
@@ -85,8 +93,9 @@ class PerspectiveTrainer(BaseTrainer):
             false_negative = map_gt.sum().item() - true_positive
             precision = true_positive / (true_positive + false_positive + 1e-4)
             recall = true_positive / (true_positive + false_negative + 1e-4)
-            precision_s.update(precision)
-            recall_s.update(recall)
+            if not is_unknown:  # [combined-removal] no GT -> no train precision/recall
+                precision_s.update(precision)
+                recall_s.update(recall)
 
             t_b = time.time()
             t_backward += t_b - t_f
@@ -296,3 +305,17 @@ class BBOXTrainer(BaseTrainer):
             np.savetxt(res_fpath, res_list, '%d')
 
         return losses / len(test_loader), correct / (correct + miss)
+
+
+# [combined-removal]
+def frame_pseudo_loss(map_res, pseudo_target, weight):
+    """Loss of an unlabelled frame: pixel-mean MSE between the BEV map and the pseudo heatmap;
+    0 if the image detector sees nobody."""
+    target = pseudo_target.to(map_res.device, dtype=map_res.dtype)
+    if target.shape[-2:] != map_res.shape[-2:]:
+        target = F.interpolate(target, size=map_res.shape[-2:], mode='nearest')
+    valid = target.eq(1).flatten(1).any(1)
+    if not valid.any():
+        return map_res.sum() * 0
+    losses = (map_res[valid] - target[valid]).square().flatten(1).mean(1)
+    return weight * losses.mean()

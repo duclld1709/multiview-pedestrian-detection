@@ -49,9 +49,9 @@ def main(args):
 
     # dataset
     if 'wildtrack' in args.dataset:
-        base = Wildtrack(os.path.expanduser('/kaggle/working/Data_temp/Wildtrack'))
+        base = Wildtrack(os.path.expanduser(args.data_path or '/kaggle/working/Data_temp/Wildtrack'))
     elif 'multiviewx' in args.dataset:
-        base = MultiviewX(os.path.expanduser('/kaggle/working/Data_temp/MultiviewX'))
+        base = MultiviewX(os.path.expanduser(args.data_path or '/kaggle/working/Data_temp/MultiviewX'))
     else:
         raise Exception('must choose from [wildtrack, multiviewx]')
     if args.use_pseudo_labels and not args.pseudo_cache:
@@ -65,7 +65,8 @@ def main(args):
                              pseudo_cache=args.pseudo_cache if args.use_pseudo_labels else None,
                              pseudo_conf_threshold=args.pseudo_conf_threshold,
                              pseudo_sigma_m=args.pseudo_sigma_m,
-                             pseudo_suppress_radius_m=args.pseudo_suppress_radius_m)
+                             pseudo_suppress_radius_m=args.pseudo_suppress_radius_m,
+                             unlabelled_frames=args.unlabelled_frames)
     test_set = frameDataset(base, train=False, world_reduce=args.world_reduce,
                             img_reduce=args.img_reduce, world_kernel_size=args.world_kernel_size,
                             img_kernel_size=args.img_kernel_size, drop_ratio=args.drop_ratio)
@@ -205,7 +206,13 @@ if __name__ == '__main__':
     parser.add_argument('--img_kernel_size', type=int, default=10)
     # Drop settings
     parser.add_argument('--drop_ratio', type=str, default=None,
-                        choices=['drop_20', 'drop_45', 'drop_60'])
+                        help='name of the folder <data_path>/drop_annotations/<name>/annotations_positions '
+                             '(drop_20, drop_45, drop_60, frame20_rescue20, frame20_rescue60, ...)')
+    parser.add_argument('--data_path', type=str, default=None,
+                        help='dataset root; defaults to /kaggle/working/Data_temp/<dataset>')
+    parser.add_argument('--unlabelled_frames', action='store_true',
+                        help='combined removal: train frames without an annotation file get only the '
+                             'frame-level pseudo loss (needs --use_pseudo_labels); off = they are skipped')
     # BRL settings
     parser.add_argument('--apply_brl', type=str2bool, default=False,
                         help='apply Background Recalibration Loss')

@@ -67,8 +67,10 @@ def main(args):
         pseudo_cache=args.pseudo_cache if args.use_pseudo_labels else None,
         pseudo_conf_threshold=args.pseudo_conf_threshold,
         pseudo_sigma_m=args.pseudo_sigma_m,
-        pseudo_suppress_radius_m=args.pseudo_suppress_radius_m)
-    test_set = frameDataset(base, train=False, transform=train_trans, grid_reduce=4, drop_ratio=args.drop_ratio)
+        pseudo_suppress_radius_m=args.pseudo_suppress_radius_m,
+        drop_set=args.drop_set, unlabelled_frames=args.unlabelled_frames)
+    test_set = frameDataset(base, train=False, transform=train_trans, grid_reduce=4, drop_ratio=args.drop_ratio,
+                            drop_set=args.drop_set)
 
     train_loader = torch.utils.data.DataLoader(train_set, batch_size=args.batch_size, shuffle=True,
                                                num_workers=args.num_workers, pin_memory=True)
@@ -95,7 +97,7 @@ def main(args):
     criterion = build_criterion(args)
 
     # logging
-    drop_tag = f'drop_{args.drop_ratio}' if args.drop_ratio > 0 else 'full'
+    drop_tag = args.drop_set or (f'drop_{args.drop_ratio}' if args.drop_ratio > 0 else 'full')
     if args.loss == 'brl':
         loss_tag = f'brl_b{args.brl_beta}_c{args.brl_confuse_thr}'
         if args.brl_no_mirror:
@@ -188,6 +190,12 @@ if __name__ == '__main__':
     parser.add_argument('--drop_ratio', type=int, default=0,
                         choices=[0, 20, 45, 60],
                         help='0 = full labels; 20/45/60 = drop_annotations/drop_XX')
+    parser.add_argument('--drop_set', type=str, default=None,
+                        help='any folder under <data_path>/drop_annotations/ (e.g. frame20_rescue20); '
+                             'overrides --drop_ratio')
+    parser.add_argument('--unlabelled_frames', action='store_true',
+                        help='combined removal: train frames without an annotation file get only the '
+                             'frame-level pseudo loss (needs --use_pseudo_labels); off = they are skipped')
     # BRL heatmap loss
     parser.add_argument('--loss', type=str, default='brl', choices=['brl', 'mse'],
                         help='brl = Background Recalibration heatmap loss; mse = original GaussianMSE')

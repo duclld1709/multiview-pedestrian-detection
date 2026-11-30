@@ -50,7 +50,7 @@ def evaluateDetection_py(res_fpath, gt_fpath, dataset_name):
     #         frames = 399
 
     gtRaw = np.loadtxt(gt_fpath)
-    detRaw = np.loadtxt(res_fpath)
+    detRaw = np.loadtxt(res_fpath, ndmin=2)  # [combined-removal] a 1-detection file must stay 2-D
     frames = np.unique(detRaw[:, 0]) if detRaw.size else np.zeros(0)
     frame_ctr = 0
     gt_flag = True

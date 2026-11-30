@@ -85,47 +85,55 @@ class PerspectiveTrainer(BaseTrainer):
             (world_heatmap, world_offset), (imgs_heatmap, imgs_offset, imgs_wh) = (
                 self.model(data, affine_mats)
             )
-            pseudo_target = pseudo_weight = None
-            if "pseudo_heatmap" in world_gt and self.pseudo_loss_weight > 0:
-                pseudo_target = world_gt["pseudo_heatmap"]
-                pseudo_weight = world_gt["pseudo_weight"]
-            loss_w_hm = self.focal_loss(
-                world_heatmap, world_gt["heatmap"],
-                pseudo_target=pseudo_target, pseudo_weight=pseudo_weight,
-            )
-            loss_w_off = self.regress_loss(
-                world_offset, world_gt["reg_mask"], world_gt["idx"], world_gt["offset"]
-            )
-            # loss_w_id = self.ce_loss(world_id, world_gt['reg_mask'], world_gt['idx'], world_gt['pid'])
-            loss_img_hm = self.focal_loss(imgs_heatmap, imgs_gt["heatmap"])
-            loss_img_off = self.regress_loss(
-                imgs_offset, imgs_gt["reg_mask"], imgs_gt["idx"], imgs_gt["offset"]
-            )
-            loss_img_wh = self.regress_loss(
-                imgs_wh, imgs_gt["reg_mask"], imgs_gt["idx"], imgs_gt["wh"]
-            )
-            # loss_img_id = self.ce_loss(imgs_id, imgs_gt['reg_mask'], imgs_gt['idx'], imgs_gt['pid'])
-            # multiview regularization
+            # [combined-removal] unlabelled frame -> frame-level pseudo loss only, never GT background
+            unknown = world_gt.get('frame_pseudo')
+            if unknown is not None and bool(unknown.any()):
+                assert bool(unknown.all()), 'mixed labelled/unlabelled batch: run with batch_size 1'
+                base_loss = world_heatmap.new_zeros(())
+                pseudo_loss = frame_pseudo_loss(world_heatmap, world_gt['pseudo_heatmap'], self.pseudo_loss_weight)
+                loss = base_loss + pseudo_loss
+            else:
+                pseudo_target = pseudo_weight = None
+                if "pseudo_heatmap" in world_gt and self.pseudo_loss_weight > 0:
+                    pseudo_target = world_gt["pseudo_heatmap"]
+                    pseudo_weight = world_gt["pseudo_weight"]
+                loss_w_hm = self.focal_loss(
+                    world_heatmap, world_gt["heatmap"],
+                    pseudo_target=pseudo_target, pseudo_weight=pseudo_weight,
+                )
+                loss_w_off = self.regress_loss(
+                    world_offset, world_gt["reg_mask"], world_gt["idx"], world_gt["offset"]
+                )
+                # loss_w_id = self.ce_loss(world_id, world_gt['reg_mask'], world_gt['idx'], world_gt['pid'])
+                loss_img_hm = self.focal_loss(imgs_heatmap, imgs_gt["heatmap"])
+                loss_img_off = self.regress_loss(
+                    imgs_offset, imgs_gt["reg_mask"], imgs_gt["idx"], imgs_gt["offset"]
+                )
+                loss_img_wh = self.regress_loss(
+                    imgs_wh, imgs_gt["reg_mask"], imgs_gt["idx"], imgs_gt["wh"]
+                )
+                # loss_img_id = self.ce_loss(imgs_id, imgs_gt['reg_mask'], imgs_gt['idx'], imgs_gt['pid'])
+                # multiview regularization
 
-            w_loss = loss_w_hm + loss_w_off  # + self.id_ratio * loss_w_id
-            img_loss = (
-                loss_img_hm + loss_img_off + loss_img_wh * 0.1
-            )  # + self.id_ratio * loss_img_id
-            loss = w_loss + img_loss / N * self.alpha
-            if self.use_mse:
-                loss = self.mse_loss(
-                    world_heatmap, world_gt["heatmap"].to(world_heatmap.device)
-                ) + self.alpha * self.mse_loss(
-                    imgs_heatmap, imgs_gt["heatmap"].to(imgs_heatmap.device)
-                )
-            base_loss = loss
-            pseudo_loss = world_heatmap.new_zeros(())
-            if pseudo_target is not None:
-                # world focal loss has unit weight, so pseudo/base on the BEV heatmap is pseudo_loss_weight
-                pseudo_loss = self.pseudo_loss_weight * pseudo_peak_loss(
-                    world_heatmap, world_gt["heatmap"], pseudo_target, pseudo_weight
-                )
-            loss = base_loss + pseudo_loss
+                w_loss = loss_w_hm + loss_w_off  # + self.id_ratio * loss_w_id
+                img_loss = (
+                    loss_img_hm + loss_img_off + loss_img_wh * 0.1
+                )  # + self.id_ratio * loss_img_id
+                loss = w_loss + img_loss / N * self.alpha
+                if self.use_mse:
+                    loss = self.mse_loss(
+                        world_heatmap, world_gt["heatmap"].to(world_heatmap.device)
+                    ) + self.alpha * self.mse_loss(
+                        imgs_heatmap, imgs_gt["heatmap"].to(imgs_heatmap.device)
+                    )
+                base_loss = loss
+                pseudo_loss = world_heatmap.new_zeros(())
+                if pseudo_target is not None:
+                    # world focal loss has unit weight, so pseudo/base on the BEV heatmap is pseudo_loss_weight
+                    pseudo_loss = self.pseudo_loss_weight * pseudo_peak_loss(
+                        world_heatmap, world_gt["heatmap"], pseudo_target, pseudo_weight
+                    )
+                loss = base_loss + pseudo_loss
 
             t_f = time.time()
             t_forward += t_f - t_b
@@ -273,3 +281,23 @@ class PerspectiveTrainer(BaseTrainer):
             dim=1,
         )
         world_xys = world_xys[:, :2] / world_xys[:, 2]
+
+
+# [combined-removal]
+def frame_pseudo_loss(world_heatmap, pseudo_heatmap, weight):
+    """Loss of an unlabelled frame: CornerNet focal loss of the BEV logits against the pseudo
+    heatmap, normalised by the number of pseudo peaks of the frame; 0 if the image detector sees
+    nobody."""
+    target = pseudo_heatmap.to(world_heatmap.device, dtype=world_heatmap.dtype)
+    if target.shape[-2:] != world_heatmap.shape[-2:]:
+        target = torch.nn.functional.interpolate(target, size=world_heatmap.shape[-2:], mode='nearest')
+    valid = target.eq(1).flatten(1).any(1)
+    if not valid.any():
+        return world_heatmap.sum() * 0
+    prediction, target = world_heatmap[valid], target[valid]
+    probability = prediction.sigmoid().clamp(1e-4, 1 - 1e-4)
+    positive = target.eq(1)
+    pos = probability.log() * (1 - probability).square() * positive
+    neg = (1 - probability).log() * probability.square() * (1 - target).pow(4) * ~positive
+    losses = -(pos + neg).flatten(1).sum(1) / positive.flatten(1).sum(1)
+    return weight * losses.mean()

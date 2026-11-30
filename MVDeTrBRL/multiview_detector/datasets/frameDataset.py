@@ -53,7 +53,7 @@ class frameDataset(VisionDataset):
                  train_ratio=0.9, top_k=100, force_download=True,
                  semi_supervised=0.0, dropout=0.0, augmentation=False, drop_ratio=None,
                  pseudo_cache=None, pseudo_conf_threshold=0.2, pseudo_sigma_m=0.25,
-                 pseudo_suppress_radius_m=1.0):
+                 pseudo_suppress_radius_m=1.0, unlabelled_frames=False):
         super().__init__(base.root)
 
         self.base = base
@@ -114,15 +114,29 @@ class frameDataset(VisionDataset):
         self.keeps = {}
         num_frame, num_world_bbox, num_imgs_bbox = 0, 0, 0
         num_keep, num_all = 0, 0
-        for fname in sorted(os.listdir(self.anno_dir)):
+        # [combined-removal] --unlabelled_frames: a TRAIN frame without an annotation file in anno_dir is
+        # 'unlabelled' (unknown, NOT empty). Off: such frames are simply not listed (not trained on).
+        # On: they are listed by name, get no GT and only the frame-level pseudo loss (trainer.py).
+        self.unlabeled_frames = set()
+        self.unlabelled_frames_mode = bool(train and unlabelled_frames)
+        if self.unlabelled_frames_mode and self.pseudo_cache is None:
+            raise ValueError('--unlabelled_frames needs --use_pseudo_labels and --pseudo_cache')
+        _list_dir = os.path.join(self.root, 'annotations_positions') if self.unlabelled_frames_mode \
+            else self.anno_dir
+        for fname in sorted(os.listdir(_list_dir)):
             if not fname.endswith('.json'):
                 continue
             frame = int(fname.split('.')[0])
             if frame in frame_range:
                 num_frame += 1
                 keep = np.mean(np.array(frame_range) < frame) < self.semi_supervised if self.semi_supervised else 1
-                with open(os.path.join(self.anno_dir, fname)) as json_file:
-                    all_pedestrians = json.load(json_file)
+                if os.path.isfile(os.path.join(self.anno_dir, fname)):
+                    with open(os.path.join(self.anno_dir, fname)) as json_file:
+                        all_pedestrians = json.load(json_file)
+                else:  # [combined-removal] unlabelled frame: its hidden labels are never read
+                    assert self.unlabelled_frames_mode
+                    all_pedestrians = []
+                    self.unlabeled_frames.add(frame)
                 world_pts, world_pids = [], []
                 img_bboxs, img_pids = [[] for _ in range(self.num_cam)], [[] for _ in range(self.num_cam)]
                 if keep:
@@ -272,6 +286,8 @@ class frameDataset(VisionDataset):
                           reduce=self.world_reduce, top_k=self.top_k, kernel_size=self.world_kernel_size)
         if self.pseudo_cache is not None:
             world_gt['pseudo_heatmap'], world_gt['pseudo_weight'] = self.get_pseudo_world_gt(frame, world_pt_s)
+        if self.unlabelled_frames_mode:  # [combined-removal]
+            world_gt['frame_pseudo'] = torch.tensor(frame in self.unlabeled_frames)
         return imgs, world_gt, imgs_gt, affine_mats, frame
 
     def get_pseudo_world_gt(self, frame, world_pt_s):
