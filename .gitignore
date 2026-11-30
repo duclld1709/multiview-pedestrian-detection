@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+# generated / large: never commit
+pseudo_cache/
+logs/
+*.pth
+*.pt
+*.egg-info/
+build/
+dist/
