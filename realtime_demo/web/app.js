@@ -31,6 +31,7 @@ const fixed=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—';
 async function api(path,body){const r=await fetch('/api/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||r.statusText);return data;}
 let cameraPending = false;
 let mp4OptionsPending = false;
+let backendPending = false;
 let controlError = '';
 
 async function action(path, body={}) {
@@ -276,9 +277,11 @@ function updateCameraButtons() {
 
 function updateBenchmark() {
   const rows = state.benchmark;
+  const backendLabel = [...$('inference-backend').options]
+    .find(option => option.value === rows[0]?.backend)?.label;
   $('benchmark-summary').textContent = rows.length
     ? 'Selected batch size ' + state.batch + ' · ' + sourceNames[rows[0].source] +
-      ' · Prefetch ' + (rows[0].prefetch ? 'on' : 'off')
+      ' · Prefetch ' + (rows[0].prefetch ? 'on' : 'off') + (backendLabel ? ' · ' + backendLabel : '')
     : 'No results yet';
   $('benchmark-rows').replaceChildren();
   for (const row of rows) {
@@ -380,14 +383,34 @@ function updateControls() {
   }
   $('model-fallback').hidden = !state.using_wave_weights;
   if (state.using_wave_weights) $('model-fallback').textContent = 'Using WaveTrack weights for this dataset';
+  const backend = $('inference-backend');
+  const backendNote = $('inference-backend-note');
+  const pendingBackend = state.inference_backend_pending;
+  backend.disabled = !idle || !state.device || backendPending;
+  if (!backendPending) backend.value = pendingBackend || state.inference_backend;
+  for (const option of backend.options) {
+    const unavailable = state.inference_backends[option.value];
+    option.disabled = Boolean(unavailable);
+    option.title = unavailable || '';
+  }
+  const tensorrtNote = state.inference_backends.tensorrt;
+  backendNote.hidden = !tensorrtNote;
+  backendNote.textContent = tensorrtNote || '';
+  $('inference-backend-progress').hidden = !pendingBackend;
+  if (pendingBackend) {
+    const label = backend.selectedOptions[0]?.label || 'Inference backend';
+    const elapsed = state.inference_backend_elapsed;
+    const help = pendingBackend === 'tensorrt' ? ' A new engine can take a few minutes to build.' : '';
+    $('inference-backend-status').textContent = `Preparing ${label} · ${elapsed}s.${help}`;
+  }
   $('source').disabled = !idle || !state.dataset || mp4OptionsPending;
   $('source').value = state.source;
   updateMp4Options();
-  $('benchmark').disabled = !paused || !ready || mp4OptionsPending;
+  $('benchmark').disabled = !paused || !ready || mp4OptionsPending || backendPending;
   const toggle = $('toggle');
   const running = phase === 'running';
   const playbackAction = running ? 'Pause inference' : 'Resume inference';
-  toggle.disabled = !(running || (paused && ready)) || mp4OptionsPending;
+  toggle.disabled = !(running || (paused && ready)) || mp4OptionsPending || backendPending;
   toggle.classList.toggle('playing', running);
   toggle.setAttribute('aria-label', playbackAction);
   toggle.title = playbackAction;
@@ -463,6 +486,17 @@ async function render() {
 
 let shownCheckpoint;
 $('load').onclick = () => action('load', {checkpoint: $('model').value});
+$('inference-backend').onchange = async event => {
+  const backend = event.target.value;
+  backendPending = true;
+  updateControls();
+  try {
+    await action('inference-backend', {backend});
+  } finally {
+    backendPending = false;
+    updateControls();
+  }
+};
 $('source').onchange = () => action('source', {source: $('source').value});
 $('dataset-settings').onclick = event => {
   event.stopPropagation();

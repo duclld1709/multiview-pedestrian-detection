@@ -124,6 +124,20 @@ Demo cũng tự nhận checkpoint `wavetrack_lite.pt`, `wildtrack_lite.pt`, `mul
 
 Khi một bộ chưa có trọng số riêng, demo dùng trọng số WaveTrack và chiếu theo calibration của bộ đang xem. Kết quả suy luận chéo phụ thuộc mức độ khác biệt giữa hai bộ. Khi có checkpoint BEVNet riêng, đặt đúng tên trong `checkpoints/` rồi quét lại hoặc khởi động lại. Các checkpoint BEVNet cũ vẫn đọc được từ **Settings → Checkpoint**, kể cả các checkpoint đã huấn luyện thêm nhánh phụ. Demo chỉ chạy đầu ra BEV. Checkpoint concat đời cũ dùng số camera cố định theo trọng số.
 
+## Inference backend
+
+Tạm dừng demo rồi chọn **Settings → Model and source → Inference backend**. Demo lưu lựa chọn cùng các thiết lập khác.
+
+- **PyTorch (default)** dùng backend có sẵn, với mixed precision trên GPU.
+- **PyTorch channels-last + cuDNN** dùng cùng checkpoint và tối ưu convolution trên NVIDIA CUDA.
+- **TensorRT FP16** chạy backbone và lớp giảm số kênh bằng TensorRT. Lần đầu dùng với mỗi checkpoint và kích thước đầu vào, demo build engine trong thư mục `tensorrt/` cạnh file cấu hình. Build có thể mất vài phút. Các lần sau demo dùng lại engine đã lưu.
+
+Trên Windows, cài hai gói sau vào môi trường demo để bật TensorRT, sau đó khởi động lại server. [Hướng dẫn cài TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/installing-tensorrt/install-pip.html)
+
+```powershell
+uv pip install --python .\.venv-mvpd\Scripts\python.exe "tensorrt-cu12>=10,<11" onnx
+```
+
 ## Tạo cache toàn bộ dataset
 
 Tạm dừng inference rồi vào **Settings → FP16 cache**. Nhập đường dẫn thư mục, chọn FPS và bấm **Generate**. Demo lấy mẫu từ đầu đến hết bản ghi đồng bộ ở FPS đã chọn, dựa trên nguồn và kích thước đầu vào đang dùng. FPS có thể là số thập phân từ trên 0 đến FPS của nguồn. Phần ước tính dung lượng hiển thị kích thước tensor FP16, cộng thêm dung lượng JPEG xem trước khi ghi cache.

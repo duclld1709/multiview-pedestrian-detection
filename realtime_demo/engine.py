@@ -23,6 +23,7 @@ from realtime_demo.cache import CACHE_FPS, MAX_CACHE_BYTES, FrameCache, atomic_j
 from realtime_demo.datasets import CHECKPOINTS, checkpoint_dataset, default_checkpoint
 from realtime_demo.device import inference_device
 from realtime_demo.full_cache import CacheCancelled, FullFrameCache, available_cache
+from realtime_demo.inference import BACKENDS, Inference, backend_error
 from realtime_demo.video_source import Mp4Source, direct_source
 from site_layout import SiteMap
 
@@ -32,7 +33,8 @@ class Conflict(ValueError):
 
 
 class Engine:
-    def __init__(self, root, session, cache_dir, size=None, seconds=22, latency_ms=350, *, dataset=None):
+    def __init__(self, root, session, cache_dir, size=None, seconds=22, latency_ms=350, *,
+                 dataset=None, backend='pytorch', backend_dir=None):
         self.root, self.session = Path(root), Path(session) if session else None
         self.dataset = dataset
         self.cache_dir, self.requested_size = Path(cache_dir), size
@@ -52,6 +54,10 @@ class Engine:
         self.changed = threading.Condition(self.lock)
         self.phase, self.message = 'idle', 'Choose a checkpoint and load the model to begin.'
         self.model = self.grid = self.grids = self.cache = None
+        self.inference = None
+        self.backend_pending = None
+        self.preferred_backend = backend if isinstance(backend, str) and backend in BACKENDS else 'pytorch'
+        self.backend_dir = backend_dir or self.root / 'outputs/tensorrt'
         self.video = None
         self.source_kind = 'cache'
         self.mp4_options = dict(fused_remap=False, prefetch=True)
@@ -126,12 +132,13 @@ class Engine:
             self.next_frame = (self.frame_bounds()[1] if self.playhead_frame >= self._clock_end()
                                else int(self.playhead_frame))
 
-    def _launch(self, phase, action):
+    def _launch(self, phase, action, *, backend=None):
         with self.lock:
             if self.phase not in ('idle', 'paused', 'error'):
                 raise Conflict('Pause inference and wait for the current task to finish.')
             self.phase = phase
             self.message = ''
+            self.backend_pending = (backend, time.perf_counter()) if backend else None
             def guarded():
                 try:
                     action()
@@ -168,6 +175,17 @@ class Engine:
                                      view_count=len(self.cams), foreign=transfer)
             size = tuple(self.requested_size or ckpt['img_size'])
             grids = camera_grids(self.cams, grid).to(device)
+            backend_warning = None
+            if self.preferred_backend == 'tensorrt':
+                with self.lock:
+                    self.message = 'Preparing TensorRT FP16. First use can take a few minutes.'
+            try:
+                runtime = self._inference(self.preferred_backend, model, device, name, size)
+            except (ValueError, RuntimeError, OSError, ImportError) as exc:
+                if self.preferred_backend == 'pytorch':
+                    raise
+                backend_warning = f'{BACKENDS[self.preferred_backend]} unavailable. Using PyTorch. {exc}'
+                runtime = self._inference('pytorch', model, device, name, size)
             kind = self.source_kind
             cache = self._open_source('cache', size) if self.dataset or kind == 'cache' else None
             if self.dataset and kind == 'cache' and cache is None:
@@ -182,6 +200,7 @@ class Engine:
             with self.lock:
                 old_video = self.video
                 self.model, self.grid = model, grid
+                self.inference = runtime
                 self.device, self.thresh = device, ckpt.get('thresh', .4)
                 self.grids = grids
                 self.source_kind = kind
@@ -196,12 +215,53 @@ class Engine:
                     self.message = f'Using {name} with {self.dataset.key} calibration.'
                 elif not source.ready:
                     self.message = 'No compatible legacy cache found. Select Direct MP4.'
+                if backend_warning:
+                    self.message = f'{self.message} {backend_warning}'
             if old_video is not None:
                 old_video.close()
             with self.lock:
                 self.phase = 'paused'
                 self.changed.notify_all()
-        self._launch('loading', work)
+        self._launch('loading', work,
+                     backend='tensorrt' if self.preferred_backend == 'tensorrt' else None)
+
+    def _inference(self, backend, model, device, checkpoint, size):
+        return Inference(backend, model, device, self.root / 'checkpoints' / checkpoint,
+                         size, len(self.cams), self.backend_dir)
+
+    def set_backend(self, backend, save):
+        if not isinstance(backend, str) or backend not in BACKENDS:
+            raise ValueError('Choose an inference backend.')
+        with self.lock:
+            if self.model is None or self.phase not in ('paused', 'error'):
+                raise Conflict('Load the model and pause inference before changing backend.')
+            if error := backend_error(backend, self.device):
+                raise ValueError(error)
+
+            def work():
+                try:
+                    runtime = self.inference
+                    if runtime.name != backend:
+                        runtime = self._inference(backend, self.model, self.device,
+                                                  self.checkpoint, self.input_source.size)
+                    save(backend)
+                except (ValueError, RuntimeError, OSError, ImportError) as exc:
+                    with self.changed:
+                        self.phase = 'paused'
+                        self.message = f'Could not select {BACKENDS[backend]}. {exc}'
+                        self.changed.notify_all()
+                    return
+                with self.changed:
+                    self.inference, self.preferred_backend = runtime, backend
+                    self.benchmark_rows = []
+                    self.metrics = dict.fromkeys(self.metrics, 0)
+                    self.phase = 'paused'
+                    self.message = f'Using {BACKENDS[backend]}.'
+                    self.changed.notify_all()
+
+            self._launch('loading', work, backend=backend)
+            self.message = (f'Preparing {BACKENDS[backend]}. First use can take a few minutes.'
+                            if backend == 'tensorrt' else f'Preparing {BACKENDS[backend]}.')
 
     def _open_source(self, kind, size, *, cache_dir=None, fused_remap=None):
         if fused_remap is None:
@@ -399,7 +459,7 @@ class Engine:
         t = time.perf_counter()
         accelerated = self.device.type != 'cpu'
         with torch.inference_mode(), torch.autocast(self.device.type, enabled=accelerated):
-            heat = self.model(x if accelerated else x.float(), grids).float().sigmoid()[:, 0]
+            heat = self.inference(x if accelerated else x.float(), grids).float().sigmoid()[:, 0]
         self._sync()
         infer_ms = (time.perf_counter() - t) * 1000
         return heat, cache_ms, infer_ms
@@ -474,7 +534,8 @@ class Engine:
                     if self.device.type != 'cpu':
                         getattr(torch, self.device.type).empty_cache()
                     rows.append(dict(batch=bs, error='Out of memory'))
-                rows[-1].update(source=self.source_kind, prefetch=self._prefetch_enabled())
+                rows[-1].update(source=self.source_kind, prefetch=self._prefetch_enabled(),
+                                backend=self.inference.name)
                 with self.lock:
                     self.benchmark_rows = list(rows)
                     self.message = f'Finished benchmarking batch size {bs}.'
@@ -490,7 +551,7 @@ class Engine:
                 atomic_json(self.cache.directory / 'benchmark_latest.json', dict(
                     checkpoint=self.checkpoint, cameras=selected, selected_batch=best['batch'],
                     latency_budget_ms=self.latency_ms, measurements=rows,
-                    source=self.source_kind, prefetch=self._prefetch_enabled(),
+                    source=self.source_kind, prefetch=self._prefetch_enabled(), backend=self.inference.name,
                     device=getattr(torch, self.device.type).get_device_name() if self.device.type != 'cpu' else 'cpu'))
             with self.lock:
                 self.batch_size = best['batch']
@@ -786,7 +847,10 @@ class Engine:
             fps = source.fps if source else CACHE_FPS
             clock_end = self._clock_end()
             playhead = self._clock_frame() if source and self.mode == 'realtime' else min(self.next_frame, clock_end)
+            pending = self.backend_pending if self.phase == 'loading' else None
             return dict(phase=self.phase, message=self.message, checkpoint=self.checkpoint,
+                        inference_backend_pending=pending[0] if pending else None,
+                        inference_backend_elapsed=int(time.perf_counter() - pending[1]) if pending else None,
                         mode=self.mode, effective_batch=1 if self.mode == 'realtime' else self.batch_size,
                         playhead_s=playhead / fps,
                         clock_running=self.mode == 'realtime' and self.clock_started is not None,
@@ -808,7 +872,12 @@ class Engine:
                         next_frame=self.next_frame, selected=list(self.selected), batch=self.batch_size,
                         generation=self.generation, latest=self.latest, metrics=dict(self.metrics),
                         benchmark=list(self.benchmark_rows), latency_budget_ms=self.latency_ms,
-                        device=str(self.device) if self.model is not None else None)
+                        device=str(self.device) if self.model is not None else None,
+                        inference_backend=self.inference.name if self.inference is not None else 'pytorch',
+                        inference_backends={
+                            name: backend_error(name, self.device)
+                            for name in BACKENDS
+                        } if self.model is not None else {})
 
     def scene(self):
         if self.site_map is None:

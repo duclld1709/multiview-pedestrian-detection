@@ -31,13 +31,9 @@ class Workspace:
         self.lock = RLock()
         self.transition = False
         self.revision = 0
-        self.engine = self._new_engine()
         self.datasets, self.errors, self.active = {}, {}, None
         self.config = {}
-        if args.session:
-            if args.prepare:
-                self.engine.load(args.checkpoint or self.engine.default_checkpoint)
-            return
+        config_error = None
         if self.config_path.is_file():
             try:
                 self.config = json.loads(self.config_path.read_text(encoding='utf-8'))
@@ -45,7 +41,14 @@ class Workspace:
                     raise ValueError('Settings must be a JSON object.')
             except (ValueError, OSError) as exc:
                 self.config = {}
-                self.engine.message = f'Could not read saved settings. {exc}'
+                config_error = f'Could not read saved settings. {exc}'
+        self.engine = self._new_engine()
+        if config_error:
+            self.engine.message = config_error
+        if args.session:
+            if args.prepare:
+                self.engine.load(args.checkpoint or self.engine.default_checkpoint)
+            return
         saved = args.dataset_root or self.config.get('dataset_root')
         if saved:
             try:
@@ -71,7 +74,9 @@ class Workspace:
         folder = Path(settings.get('cache_dir', self.default_cache))
         session = dataset.path if dataset else self.args.session
         engine = Engine(self.root, session, folder, self.args.input_size, self.args.seconds,
-                        self.args.latency_ms, dataset=dataset)
+                        self.args.latency_ms, dataset=dataset,
+                        backend=self.config.get('inference_backend', 'pytorch'),
+                        backend_dir=self.config_path.parent / 'tensorrt')
         if dataset:
             source = settings.get('source', 'cache')
             engine.source_kind = source if source in ('cache', *dataset.sources) else dataset.direct
@@ -204,6 +209,13 @@ class Workspace:
             self.engine.select_source(kind)
             if self.active is not None:
                 self._save_dataset_settings(source=kind)
+
+    def set_backend(self, backend):
+        def save(selected):
+            with self.lock:
+                self._save(dict(self.config, inference_backend=selected))
+
+        self.engine.set_backend(backend, save)
 
     @staticmethod
     def _cache_folder(directory):

@@ -27,6 +27,10 @@ env/
 /outputs/
 **/outputs/
 
+# Generated TensorRT engines
+**/tensorrt/*.plan
+**/tensorrt/*.tmp
+
 # Local secrets
 .env
 .env.*
