@@ -42,7 +42,8 @@ class PerspectiveTrainer(BaseTrainer):
             unknown = unknown.to(world_heatmap.device).bool()
             known = ~unknown
             pseudo = self.focal_loss.frame_pseudo_loss(
-                world_heatmap[unknown], world_gt['pseudo_heatmap'][unknown.to(world_gt['pseudo_heatmap'].device)])
+                world_heatmap[unknown], world_gt['pseudo_heatmap'][unknown.to(world_gt['pseudo_heatmap'].device)],
+                world_gt['pseudo_weight'][unknown.to(world_gt['pseudo_weight'].device)])
             base = sum(x.sum() * 0 for x in (world_heatmap, world_offset, imgs_heatmap, imgs_offset, imgs_wh))
             if known.any():
                 camera_mask = known.repeat_interleave(cameras)
@@ -73,7 +74,6 @@ class PerspectiveTrainer(BaseTrainer):
             loss = self.mse_loss(world_heatmap, world_gt['heatmap'].to(world_heatmap.device)) + \
                    self.alpha * self.mse_loss(imgs_heatmap, imgs_gt['heatmap'].to(imgs_heatmap.device))
         base_loss = loss
-        # world focal loss has unit weight, so pseudo / base on the BEV heatmap is set by the peak weight
         pseudo_loss = world_hm_loss['pseudo']
         return base_loss, pseudo_loss
 

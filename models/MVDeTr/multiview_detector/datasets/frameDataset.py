@@ -53,7 +53,7 @@ class frameDataset(VisionDataset):
                  world_kernel_size=10, img_kernel_size=10,
                  train_ratio=0.9, top_k=100, force_download=True,
                  semi_supervised=0.0, dropout=0.0, augmentation=False, drop_ratio=0, drop_mode='instance',
-                 pseudo_cache=None, pseudo_conf_threshold=0.5, pseudo_sigma_m=0.25, pseudo_suppress_radius_m=0.0):
+                 pseudo_cache=None, pseudo_conf_threshold=0.5, pseudo_suppress_radius_m=0.0, pseudo_on_dropped_frames=False):
         super().__init__(base.root)
 
         self.base = base
@@ -76,7 +76,6 @@ class frameDataset(VisionDataset):
         # offline detector cache (train only): {frame: {cam: [[x1, y1, x2, y2, score], ...]}}
         self.pseudo_cache = None
         self.pseudo_conf_threshold = float(pseudo_conf_threshold)
-        self.pseudo_sigma_m = float(pseudo_sigma_m)
         self.pseudo_suppress_radius_m = float(pseudo_suppress_radius_m)
         if pseudo_cache and train:
             with open(pseudo_cache, 'r') as cache_file:
@@ -92,6 +91,7 @@ class frameDataset(VisionDataset):
         # prepare_gt() always uses full annotations
         self.unlabeled_frames = set()
         self.frame_pseudo = bool(train and drop_mode == 'frame' and drop_ratio > 0 and pseudo_cache)
+        self.include_dropped_frames = self.frame_pseudo and pseudo_on_dropped_frames
         if drop_ratio > 0:
             drop_prefix = 'frame_drop' if drop_mode == 'frame' else 'drop'
             self.anno_dir = os.path.join(self.root, 'drop_annotations', f'{drop_prefix}_{int(drop_ratio)}',
@@ -118,14 +118,14 @@ class frameDataset(VisionDataset):
         self.keeps = {}
         num_frame, num_world_bbox, num_imgs_bbox = 0, 0, 0
         num_keep, num_all = 0, 0
-        for fname in annotation_files(self.root, self.anno_dir, self.frame_pseudo):
+        for fname in annotation_files(self.root, self.anno_dir, self.include_dropped_frames):
             if not fname.endswith('.json'):
                 continue
             frame = int(fname.split('.')[0])
             if frame in frame_range:
                 num_frame += 1
                 keep = np.mean(np.array(frame_range) < frame) < self.semi_supervised if self.semi_supervised else 1
-                if self.frame_pseudo and not os.path.isfile(os.path.join(self.anno_dir, fname)):
+                if self.include_dropped_frames and not os.path.isfile(os.path.join(self.anno_dir, fname)):
                     self.unlabeled_frames.add(frame)
                 all_pedestrians = load_annotation(self.anno_dir, fname)
                 world_pts, world_pids = [], []
@@ -294,12 +294,11 @@ class frameDataset(VisionDataset):
         gt_cols = (world_pt_s[:, 0] / self.world_reduce).astype(np.int64)
         gt_rows = (world_pt_s[:, 1] / self.world_reduce).astype(np.int64)
         cell_size_m = 0.025 * self.world_reduce  # both datasets use a 2.5cm world grid
-        sigma_cells = max(self.pseudo_sigma_m / cell_size_m, 0.5)
         suppress_cells = self.pseudo_suppress_radius_m / cell_size_m
-        radius = max(int(np.ceil(3.0 * sigma_cells)), 1)
-        kernel_axis = np.arange(-radius, radius + 1, dtype=np.float32)
-        kernel_y, kernel_x = np.meshgrid(kernel_axis, kernel_axis, indexing='ij')
-        gaussian = np.exp(-(kernel_x ** 2 + kernel_y ** 2) / (2.0 * sigma_cells ** 2))
+        sigma = self.world_kernel_size / self.world_reduce
+        radius = int(3 * sigma)
+        gaussian = np.zeros((2 * radius + 1, 2 * radius + 1), dtype=np.float32)
+        draw_umich_gaussian(gaussian, (radius, radius), sigma)
 
         for cam_key, boxes in frame_detections.items():
             try:

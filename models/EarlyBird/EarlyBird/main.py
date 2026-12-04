@@ -1,7 +1,6 @@
 import os.path as osp
 
 import torch
-from typing import Optional
 from utils.frame_pseudo import FramePseudoLoss, select_supervised, validate_frame_pseudo
 import lightning as pl
 import matplotlib.pyplot as plt
@@ -38,11 +37,7 @@ class WorldTrackModel(pl.LightningModule):
             brl_beta=0.05,
             brl_no_mirror=False,
             use_pseudo_labels=False,
-            pseudo_loss_weight=0.0,
-            pseudo_no_neg_reweight: Optional[bool] = None,
-            pseudo_neg_reweight: Optional[bool] = None,
-            pseudo_no_peak_loss=True,
-            pseudo_positive_region: str = 'peak',
+            pseudo_loss_weight=0.01,
             use_tracking_loss: bool = True,
     ):
         super().__init__()
@@ -68,13 +63,8 @@ class WorldTrackModel(pl.LightningModule):
             raise ValueError(f'heatmap_loss must be brl or focal, got {heatmap_loss}')
         # pseudo labels (BEV only, train split only) are read from data.init_args.pseudo_cache
         self.use_pseudo_labels = use_pseudo_labels
-        self.pseudo_neg_reweight = pseudo_neg_reweight
-        self.pseudo_no_neg_reweight = pseudo_no_neg_reweight
-        self.pseudo_no_peak_loss = pseudo_no_peak_loss
-        self.pseudo_positive_region = pseudo_positive_region
         self.frame_pseudo_loss = FramePseudoLoss('focal_logits', pseudo_loss_weight)
-        pseudo = PseudoLabelLoss(peak_weight=pseudo_loss_weight, neg_reweight=(pseudo_neg_reweight if pseudo_neg_reweight is not None else not pseudo_no_neg_reweight),
-                                 peak_loss=not pseudo_no_peak_loss, positive_region=pseudo_positive_region) if use_pseudo_labels else None
+        pseudo = PseudoLabelLoss(pseudo_loss_weight) if use_pseudo_labels else None
         self.center_loss_fn = HeatmapLoss(base_center_loss, pseudo)
         # val_loss (checkpoint monitor) always uses the plain focal loss, so it is comparable across runs
         self.val_center_loss_fn = HeatmapLoss(FocalLoss())
@@ -104,8 +94,7 @@ class WorldTrackModel(pl.LightningModule):
     def on_fit_start(self):
         data = self.trainer.datamodule
         validate_frame_pseudo(getattr(data, 'drop_mode', 'instance'), getattr(data, 'drop_ratio', 0), self.use_pseudo_labels,
-                             self.pseudo_neg_reweight, self.pseudo_no_neg_reweight,
-                             self.pseudo_no_peak_loss, self.frame_pseudo_loss.weight, self.pseudo_positive_region)
+                             self.frame_pseudo_loss.weight)
         if self.use_pseudo_labels != bool(getattr(data, 'pseudo_cache', None)):
             raise ValueError('model.use_pseudo_labels and data.init_args.pseudo_cache must be set together')
 
@@ -136,7 +125,7 @@ class WorldTrackModel(pl.LightningModule):
             supervised_target, supervised_output = select_supervised(target, output, known)
             total, losses, stats = self.loss(supervised_target, supervised_output)
         pseudo_loss = self.frame_pseudo_loss(
-            output['instance_center'][unknown], target['pseudo_center_bev'][unknown])
+            output['instance_center'][unknown], target['pseudo_center_bev'][unknown], target['pseudo_weight_bev'][unknown])
         # Weak labels do not fit the learned uncertainty of supervised tasks.
         pseudo_loss = (10 / (2 * torch.exp(self.model.center_weight))).detach() * pseudo_loss
         losses['frame_pseudo_loss'] = pseudo_loss
@@ -258,8 +247,6 @@ class WorldTrackModel(pl.LightningModule):
             # monitoring only (added after the total)
             stats_dict['pseudo_ratio'] = (pseudo_center_loss / center_loss.abs().clamp(min=1e-8)).detach()
             stats_dict['pseudo_peak_cells'] = (pseudo_target.eq(1) & center_g.lt(1)).sum().float() / B
-            positive_mask, _, _ = center_loss_fn.pseudo.masks(center_g, pseudo_target, pseudo_weight)
-            stats_dict['pseudo_positive_cells'] = positive_mask.sum().float() / B
 
         return total_loss, loss_dict, stats_dict
 
@@ -460,8 +447,7 @@ if __name__ == '__main__':
             config = self.config[self.subcommand]
             data, model = config.data.init_args, config.model
             validate_frame_pseudo(getattr(data, 'drop_mode', 'instance'), getattr(data, 'drop_ratio', 0), model.use_pseudo_labels,
-                                 model.pseudo_neg_reweight, model.pseudo_no_neg_reweight,
-                                 model.pseudo_no_peak_loss, model.pseudo_loss_weight, model.pseudo_positive_region)
+                                 model.pseudo_loss_weight)
 
         def add_arguments_to_parser(self, parser):
             parser.link_arguments("model.resolution", "data.init_args.resolution")

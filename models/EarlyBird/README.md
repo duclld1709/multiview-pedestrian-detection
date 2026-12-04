@@ -76,19 +76,12 @@ python main.py fit -c configs/t_fit.yml -c configs/d_wildtrack.yml \
     --data.init_args.pseudo_cache <cache.json> --model.use_pseudo_labels true
 ```
 
-Each box's foot point (score `>= pseudo_conf_threshold`, default 0.5) is projected to the ground plane, follows the same
-world -> grid -> augment path as the GT, and is drawn as a Gaussian (`pseudo_sigma_m`, default 0.15 m, matching the GT
-kernel) weighted by the detector score. Points within `pseudo_suppress_radius_m` (default 0 m) of a kept GT are dropped.
-Projections of one person from different cameras are not fused. The pseudo labels act in two separately switchable ways:
-
-| Part | Effect | Override |
-|---|---|---|
-| neg reweight | GT negative (BRL: easy-negative) term scaled by `1 - pseudo_weight` | `--model.pseudo_no_neg_reweight true` |
-| peak loss (off by default) | score-weighted positive focal term at pseudo peaks, weight `pseudo_loss_weight` (default 0); peaks leave the GT negative / confuse terms | `--model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01` |
-
-The pseudo term shares the center loss scale (`10 / (2 exp(center_weight))`), so pseudo/base stays at
-`pseudo_loss_weight`. Logs: `train/pseudo_center_loss`, `stats/pseudo_ratio`, `stats/pseudo_peak_cells`, and a
-GT / pseudo / prediction figure every 500 batches. The cache is dataset-specific.
+Person boxes with score at least 0.5 are projected from their bottom centres to BEV cells.
+The native GT kernel produces a unit Gaussian at each retained cell. Pixel-wise maxima across views
+give the target and the score-weighted confidence map. With `pseudo_suppress_radius_m=0`,
+centres landing on observed GT cells are discarded and both maps are zero at those cells.
+The pseudo loss is the confidence-weighted native loss normalized per frame by the number of distinct unit peaks (at least one in the denominator).
+It is added independently to the base loss with `pseudo_loss_weight=0.01`.
 
 ### Ablation
 Common flags: `-c configs/t_fit.yml -c configs/d_{wildtrack,multiviewx}.yml --data.init_args.drop_ratio {0,20,45,60}`;
@@ -100,18 +93,15 @@ Each run's settings are saved in its `lightning_logs/version_N/config.yaml`.
 | 1 | Focal | original baseline | `--model.heatmap_loss focal` |
 | 2 | BRL | effect of BRL | `--model.heatmap_loss brl` |
 | 3 | BRL, no mirror | is mirroring confuse pixels toward 1 needed? | `--model.heatmap_loss brl --model.brl_no_mirror true` |
-| 4 | Focal + pseudo | effect of pseudo labels on focal | `--model.heatmap_loss focal P --model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01` |
-| 5 | BRL + pseudo | full method | `--model.heatmap_loss brl P --model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01` |
-| 6 | BRL + pseudo, neg reweight only | contribution of neg reweight | `--model.heatmap_loss brl P` |
-| 7 | BRL + pseudo, peak loss only | contribution of peak loss | `--model.heatmap_loss brl P --model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01 --model.pseudo_no_neg_reweight true` |
+| 4 | Focal + pseudo | effect of pseudo labels on focal | `--model.heatmap_loss focal P` |
+| 5 | BRL + pseudo | full method | `--model.heatmap_loss brl P` |
 
-Rows 1, 2, 4, 5 form the 2x2 factorial (center loss x pseudo labels); rows 5-7 ablate the pseudo-label parts.
-Example (row 7):
+Rows 1, 2, 4, 5 form the 2x2 factorial (center loss x pseudo labels).
+Example (row 5):
 ```shell
 python main.py fit -c configs/t_fit.yml -c configs/d_wildtrack.yml \
     --data.init_args.drop_ratio 60 --model.heatmap_loss brl \
-    --data.init_args.pseudo_cache <cache.json> --model.use_pseudo_labels true \
-    --model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01 --model.pseudo_no_neg_reweight true
+    --data.init_args.pseudo_cache <cache.json> --model.use_pseudo_labels true
 ```
 
 ### Tests

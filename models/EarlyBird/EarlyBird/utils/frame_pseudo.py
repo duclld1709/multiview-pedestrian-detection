@@ -13,29 +13,10 @@ from torch import nn
 import torch.nn.functional as F
 
 
-def validate_frame_pseudo(drop_mode, drop_ratio, use_pseudo_labels,
-                          neg_reweight=None, no_neg_reweight=None,
-                          no_peak_loss=False, weight=0.01, positive_region='peak'):
-    if positive_region not in ('peak', 'gaussian'):
-        raise ValueError('pseudo_positive_region must be peak or gaussian')
-    if positive_region == 'gaussian':
-        if drop_mode != 'instance' or not use_pseudo_labels:
-            raise ValueError('pseudo_positive_region=gaussian requires instance mode and use_pseudo_labels')
-        if no_peak_loss:
-            raise ValueError('pseudo_positive_region=gaussian requires the pseudo positive loss')
-    active = drop_mode == 'frame' and drop_ratio > 0 and use_pseudo_labels
-    if neg_reweight is True and no_neg_reweight is True:
-        raise ValueError('Conflicting pseudo neg_reweight options')
-    if active:
-        if neg_reweight is True or no_neg_reweight is False:
-            raise ValueError('frame-drop + pseudo labels does not support neg_reweight; '
-                             'omit the option enabling it (or set pseudo_no_neg_reweight=true)')
-        if no_peak_loss:
-            raise ValueError('frame-drop + pseudo labels uses the full BEV loss; '
-                             'pseudo_no_peak_loss is not supported')
+def validate_frame_pseudo(drop_mode, drop_ratio, use_pseudo_labels, weight=0.01):
     if not math.isfinite(weight) or weight < 0:
         raise ValueError('pseudo_loss_weight must be finite and non-negative')
-    return active
+    return drop_mode == 'frame' and drop_ratio > 0 and use_pseudo_labels
 
 
 def annotation_files(root, anno_dir, include_unlabeled):
@@ -53,12 +34,7 @@ def load_annotation(anno_dir, name):
 
 
 class FramePseudoLoss(nn.Module):
-    """Mean of per-frame native BEV losses, scaled once by the frame weight.
-
-    Gaussian targets already have peaks of one: do not blur them a second time
-    or scale them by detector confidence. Empty pseudo frames have no loss.
-    Focal normalization uses each frame's pseudo peak count, never true GT.
-    """
+    """Confidence-weighted native BEV loss, normalized independently per frame."""
     def __init__(self, kind='focal_logits', weight=0.01):
         super().__init__()
         if kind not in ('mse', 'focal_logits', 'focal_probs'):
@@ -68,23 +44,28 @@ class FramePseudoLoss(nn.Module):
         self.kind = kind
         self.weight = weight
 
-    def forward(self, prediction, target):
-        target = target.to(prediction.device, dtype=prediction.dtype)
-        if target.shape[-2:] != prediction.shape[-2:]:
-            target = F.interpolate(target, size=prediction.shape[-2:], mode='nearest')
-        valid = target.eq(1).flatten(1).any(1)
-        if not valid.any():
+    def forward(self, prediction, target, confidence):
+        if prediction.shape[0] == 0:
             return prediction.sum() * 0
-        prediction, target = prediction[valid], target[valid]
+        # Compute logs and reductions in float32 under mixed precision.
+        if prediction.dtype in (torch.float16, torch.bfloat16):
+            prediction = prediction.float()
+        target = target.to(prediction)
+        confidence = confidence.to(prediction)
+        if target.shape[-2:] != prediction.shape[-2:]:
+            size = prediction.shape[-2:]
+            target = F.interpolate(target, size=size, mode='nearest')
+            confidence = F.interpolate(confidence, size=size, mode='nearest')
         if self.kind == 'mse':
-            losses = (prediction - target).square().flatten(1).mean(1)
+            losses = (confidence * (prediction - target).square()).flatten(1).mean(1)
         else:
             probability = prediction.sigmoid() if self.kind == 'focal_logits' else prediction
             probability = probability.clamp(1e-4, 1 - 1e-4)
-            positive = target.eq(1)
-            pos = probability.log() * (1 - probability).square() * positive
-            neg = (1 - probability).log() * probability.square() * (1 - target).pow(4) * ~positive
-            losses = -(pos + neg).flatten(1).sum(1) / positive.flatten(1).sum(1)
+            peaks = target.eq(1)
+            positive = -(1 - probability).square() * probability.log()
+            negative = -(1 - target).pow(4) * probability.square() * (-probability).log1p()
+            weighted = confidence * torch.where(peaks, positive, negative)
+            losses = weighted.flatten(1).sum(1) / peaks.flatten(1).sum(1).clamp_min(1)
         return self.weight * losses.mean()
 
 

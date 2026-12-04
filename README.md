@@ -103,8 +103,7 @@ DROP=60          # mức drop nhãn: 20 / 45 / 60
 
 Ghi chú:
 - **AABL** trong code có tên là `brl`. Loss gốc: MVDet/SHOT = `mse`, MVDeTr/EarlyBird/TrackTacular = `focal`.
-- Ở chế độ `instance`, cụm 4 và 5 mặc định chỉ giảm phạt nền theo pseudo label. Peak loss mặc định tắt và `pseudo_loss_weight` bằng 0.
-- Để bật lại peak loss với trọng số cũ, thêm `--pseudo_peak_loss --pseudo_loss_weight 0.01` (MVDet/MVDeTr/SHOT) hoặc `--model.pseudo_no_peak_loss false --model.pseudo_loss_weight 0.01` (EarlyBird/TrackTacular). Khi dùng pseudo labels cho frame bị drop, cũng cần truyền hai tham số này vì trọng số áp dụng cho toàn bộ pseudo BEV loss.
+- Cụm 4 và 5 dùng pseudo loss độc lập trên lưới BEV với trọng số mặc định 0.01. Ngưỡng confidence mặc định là 0.5. Với bán kính 0 m, chỉ ô trùng tâm GT bị loại.
 - MVDet, MVDeTr, SHOT **tự test sau khi train**; kết quả nằm trong `logs/.../log.txt` (trong thư mục của model).
 - EarlyBird, TrackTacular cần **chạy lệnh test riêng** (mục 5).
 
@@ -197,6 +196,7 @@ bash run.sh tracktacular fit -c configs/t_fit.yml -c configs/d_wildtrack.yml -c 
 ```
 
 Ghi chú:
+- Trong frame-drop, mặc định bỏ qua frame mất toàn bộ annotation. Để dùng pseudo loss trên những frame này, bật pseudo labels, truyền pseudo cache như ở cụm 4 hoặc 5 và thêm `--pseudo_on_dropped_frames` (MVDet/MVDeTr/SHOT) hoặc `--data.init_args.pseudo_on_dropped_frames true` (EarlyBird/TrackTacular). Frame còn annotation chỉ dùng GT trong cả hai trường hợp.
 - Log của MVDet/MVDeTr/SHOT nằm ở `logs/.../frame_drop_XX/...`. EarlyBird/TrackTacular ghi `drop_mode: frame` trong
   `config.yaml`.
 - Số iteration mỗi epoch giảm theo tỉ lệ drop (cùng số epoch thì model được train ít bước hơn).

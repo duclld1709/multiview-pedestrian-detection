@@ -57,48 +57,6 @@ def ref_brl(pred, gt, pos_thr=0.1, confuse_pred_thr=0.4, beta=0.05, mirror=True)
     return 0 - (pos_loss + neg_loss + confuse_loss) / num_pos
 
 
-def ref_pl_masks(gt, pseudo_target, pseudo_weight):
-    """pseudo_peak_masks from aabl_pl/TrackTacular."""
-    peak_inds = pseudo_target.eq(1).float() * gt.lt(1).float()
-    neg_scale = (1.0 - pseudo_weight).clamp(0.0, 1.0) * (1.0 - peak_inds)
-    return peak_inds, neg_scale
-
-
-def ref_pl_focal(pred, gt, pseudo_target, pseudo_weight):
-    """FocalLoss with pseudo targets from aabl_pl/TrackTacular."""
-    pos_inds = gt.eq(1).float()
-    _, neg_scale = ref_pl_masks(gt, pseudo_target, pseudo_weight)
-    neg_inds = gt.lt(1).float() * neg_scale
-    neg_weights = torch.pow(1 - gt, 4)
-    pos_loss = (torch.log(pred) * torch.pow(1 - pred, 2) * pos_inds).sum()
-    neg_loss = (torch.log(1 - pred) * torch.pow(pred, 2) * neg_weights * neg_inds).sum()
-    return -(pos_loss + neg_loss) / pos_inds.sum()
-
-
-def ref_pl_brl(pred, gt, pseudo_target, pseudo_weight, pos_thr=0.1, confuse_pred_thr=0.4, beta=0.05):
-    """BRLFocalLoss with pseudo targets from aabl_pl/TrackTacular."""
-    pos_inds = gt.eq(1).float()
-    neg_inds = gt.lt(1).float()
-    bg_inds = (gt < pos_thr).float()
-    peak_inds, neg_scale = ref_pl_masks(gt, pseudo_target, pseudo_weight)
-    neg_weights = torch.pow(1 - gt, 4)
-    confuse_inds = bg_inds * (pred.detach() >= confuse_pred_thr).float() * (1.0 - peak_inds)
-    easy_neg_inds = neg_inds * (1.0 - confuse_inds) * neg_scale
-    pos_loss = (torch.log(pred) * torch.pow(1 - pred, 2) * pos_inds).sum()
-    neg_loss = (torch.log(1 - pred) * torch.pow(pred, 2) * neg_weights * easy_neg_inds).sum()
-    confuse_loss = beta * (torch.log(pred) * torch.pow(1 - pred, 2) * confuse_inds).sum()
-    return -(pos_loss + neg_loss + confuse_loss) / pos_inds.sum()
-
-
-def ref_pl_peak(pred, gt, pseudo_target, pseudo_weight):
-    """pseudo_peak_loss from aabl_pl/TrackTacular (before lambda and 10 * center_factor)."""
-    peak_inds, _ = ref_pl_masks(gt, pseudo_target, pseudo_weight)
-    loss = torch.log(pred) * torch.pow(1 - pred, 2) * pseudo_weight * peak_inds
-    return -loss.sum() / gt.eq(1).float().sum().clamp(min=1)
-
-
-# ---- fixtures -----------------------------------------------------------------
-
 def make_inputs(seed=0, height=60, width=90):
     g = torch.Generator().manual_seed(seed)
     gt = torch.zeros((1, 1, height, width))
@@ -157,48 +115,25 @@ def test_pseudo_module_ignored_without_pseudo_inputs():
     assert out['pseudo'].item() == 0
 
 
-def test_pseudo_matches_aabl_pl():
-    x, gt, pt, pw = make_inputs()
-    peaks = int((pt.eq(1) & gt.lt(1)).sum())
-    assert peaks == 3, f'fixture should have 3 pseudo peaks, got {peaks}'
-    for base, ref in ((FocalLoss(), ref_pl_focal), (BRLFocalLoss(), ref_pl_brl)):
-        criterion = HeatmapLoss(base, PseudoLabelLoss(peak_weight=0.5))
-        out = loss_and_grad(lambda p: criterion(p, gt, pt, pw)['base'], x)
-        assert_same(out, loss_and_grad(lambda p: ref(p, gt, pt, pw), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo base')
-        out = loss_and_grad(lambda p: criterion(p, gt, pt, pw)['pseudo'], x)
-        assert_same(out, loss_and_grad(lambda p: 0.5 * ref_pl_peak(p, gt, pt, pw), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo peak')
+def test_full_grid_pseudo_loss():
+    x, gt, target, weight = make_inputs()
+    pred = basic.sigmoid(x)
+    probability = pred
+    peak = target.eq(1)
+    positive = -(1 - probability).square() * probability.log()
+    negative = -probability.square() * (1 - probability).log() * (1 - target).pow(4)
+    expected = 0.01 * (weight * torch.where(peak, positive, negative)).sum() / peak.sum()
+    for base in (FocalLoss(), BRLFocalLoss()):
+        out = HeatmapLoss(base, PseudoLabelLoss())(pred, gt, target, weight)
+        assert torch.equal(out['base'], base(pred, gt))
+        torch.testing.assert_close(out['pseudo'], expected)
 
-
-def test_ablation_switches():
-    x, gt, pt, pw = make_inputs()
-    p = basic.sigmoid(x)
-    neg_term = torch.log(1 - p) * torch.pow(p, 2) * torch.pow(1 - gt, 4) * gt.lt(1).float()
-    pos_term = (torch.log(p) * torch.pow(1 - p, 2) * gt.eq(1).float()).sum()
-    num_pos = gt.eq(1).float().sum()
-    # peak loss off: no pseudo term, peaks stay in the negative term with only (1 - w) scaling
-    out = HeatmapLoss(FocalLoss(), PseudoLabelLoss(peak_loss=False))(p, gt, pt, pw)
-    assert out['pseudo'].item() == 0
-    assert torch.allclose(out['base'], -(pos_term + ((1 - pw) * neg_term).sum()) / num_pos)
-    # neg reweight off: peaks removed from the negative term, everything else full weight
-    peak = (pt.eq(1) & gt.lt(1)).float()
-    out = HeatmapLoss(FocalLoss(), PseudoLabelLoss(neg_reweight=False))(p, gt, pt, pw)
-    assert torch.allclose(out['base'], -(pos_term + ((1 - peak) * neg_term).sum()) / num_pos)
-    assert out['pseudo'].item() > 0
-    try:
-        PseudoLabelLoss(neg_reweight=False, peak_loss=False)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError('both pseudo parts disabled must raise')
-
-
-def test_peak_term_pulls_up():
-    x, gt, pt, pw = make_inputs()
-    peak = pt.eq(1) & gt.lt(1)
-    _, g = loss_and_grad(lambda p: HeatmapLoss(FocalLoss(), PseudoLabelLoss())(p, gt, pt, pw)['pseudo'], x)
-    assert (g[peak] < 0).all() and (g[~peak] == 0).all()
+    # An empty frame contributes zero to the batch mean.
+    mixed_target = torch.cat([target, torch.zeros_like(target)])
+    mixed_weight = torch.cat([weight, torch.zeros_like(weight)])
+    mixed_pred = torch.cat([pred, pred])
+    mixed_loss = PseudoLabelLoss()(mixed_pred, mixed_target, mixed_weight)
+    torch.testing.assert_close(mixed_loss, expected / 2)
 
 
 # ---- pseudo BEV target --------------------------------------------------------
@@ -224,7 +159,7 @@ def _dataset_stub():
         worldcoord_from_worldgrid_mat=np.array([[0, 2.5, -300], [2.5, 0, -900], [0, 0, 1]]))
     ds.vox_util = vox.VoxelUtil(ds.Y, ds.Z, ds.X, scene_centroid=torch.zeros(1, 3), bounds=ds.bounds,
                                 assert_cube=False)
-    ds.pseudo_conf_threshold, ds.pseudo_sigma_m, ds.pseudo_suppress_radius_m = 0.5, 0.3, 1.0
+    ds.pseudo_conf_threshold, ds.kernel_size, ds.pseudo_suppress_radius_m = 0.5, 1.5, 0.0
     return ds
 
 
@@ -244,7 +179,7 @@ def test_pseudo_bev_target_projection():
     worldcoord_from_worldgrid[:2, :2], worldcoord_from_worldgrid[:2, 3] = mat[:2, :2], mat[:2, 2]
     worldgrid_T_worldcoord = torch.inverse(worldcoord_from_worldgrid)
 
-    gt_world, far_world, near_world = (0., 0.), (500., 1500.), (40., 0.)  # cm; near is 0.4 m from the GT
+    gt_world, far_world, near_world = (0., 0.), (500., 1500.), (1., 0.)  # distinct locations in the same BEV cell
     shift = torch.eye(4)
     shift[:2, 3] = torch.tensor([-8., 12.])  # grid-space augment (a translation of 2 x 3 voxels)
     for augment in (torch.eye(4), shift):
@@ -260,12 +195,17 @@ def test_pseudo_bev_target_projection():
         peaks = torch.nonzero(pc[0] == 1).tolist()
         assert peaks == [[int(expected[1]), int(expected[0])]], f'peaks {peaks}, expected {expected.tolist()}'
         assert abs(pw[0, int(expected[1]), int(expected[0])].item() - 0.9) < 1e-6
-        # sigma 0.3 m = 3 voxels: value 3 cells away is exp(-0.5)
-        assert abs(pc[0, int(expected[1]), int(expected[0]) + 3].item() - np.exp(-0.5)) < 1e-5
-        # every cell within 1 m of the GT stays zero (the near detection is suppressed)
-        yy, xx = torch.meshgrid(torch.arange(ds.Y).float(), torch.arange(ds.X).float(), indexing='ij')
-        near = ((xx - gt_mem[0, 0, 0]) ** 2 + (yy - gt_mem[0, 0, 1]) ** 2) * 0.1 ** 2 <= 1.0
-        assert (pc[0][near] == 0).all()
+        # Check the native GT kernel three cells from the peak.
+        assert abs(pc[0, int(expected[1]), int(expected[0]) + 3].item() - np.exp(-0.5 * (3 / ds.kernel_size) ** 2)) < 1e-5
+        gx, gy = gt_mem[0, 0, :2].int()
+        assert pc[0, gy, gx] == pw[0, gy, gx] == 0
+
+        # Two scores in an adjacent cell must fuse by max, with their tails masked at GT.
+        ds.pseudo_detections['7']['0'] = [[0., -100., 20., 0., score] for score in (0.6, 0.8)]
+        pc, pw = ds.get_pseudo_bev_target(7, torch.matmul(augment, worldgrid_T_worldcoord), gt_mem)
+        assert pc.eq(1).sum() == 1
+        torch.testing.assert_close(pw, 0.8 * pc)
+        assert pc[0, gy, gx] == pw[0, gy, gx] == 0
 
 
 if __name__ == '__main__':

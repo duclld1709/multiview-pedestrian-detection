@@ -37,7 +37,9 @@ class PerspectiveTrainer(BaseTrainer):
                 base, _ = self._loss(map_res[known], map_gt[known.to(map_gt.device)],
                                      [x[known.to(x.device)] for x in imgs_res],
                                      [x[known.to(x.device)] for x in imgs_gt], dataset)
-            pseudo = self.criterion.frame_pseudo_loss(map_res[unknown], pseudo_target[unknown.to(pseudo_target.device)])
+            pseudo = self.criterion.frame_pseudo_loss(
+                map_res[unknown], pseudo_target[unknown.to(pseudo_target.device)],
+                pseudo_weight[unknown.to(pseudo_weight.device)])
             return base, pseudo
         loss = 0
         for img_res, img_gt in zip(imgs_res, imgs_gt):

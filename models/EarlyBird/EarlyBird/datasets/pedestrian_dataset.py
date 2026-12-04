@@ -30,8 +30,8 @@ class PedestrianDataset(VisionDataset):
             drop_mode='instance',
             pseudo_cache=None,
             pseudo_conf_threshold=0.5,
-            pseudo_sigma_m=0.15,
             pseudo_suppress_radius_m=0.0,
+            pseudo_on_dropped_frames=False,
     ):
         super().__init__(base.root)
         self.base = base
@@ -51,6 +51,7 @@ class PedestrianDataset(VisionDataset):
         # train labels can come from drop_annotations/drop_XX; val/test and prepare_gt() always use full labels
         self.unlabeled_frames = set()
         self.frame_pseudo = bool(self.is_train and drop_mode == 'frame' and drop_ratio > 0 and pseudo_cache)
+        self.include_dropped_frames = self.frame_pseudo and pseudo_on_dropped_frames
         if drop_ratio > 0 and self.is_train:
             drop_prefix = 'frame_drop' if drop_mode == 'frame' else 'drop'
             self.anno_dir = os.path.join(self.root, 'drop_annotations', f'{drop_prefix}_{int(drop_ratio)}',
@@ -62,7 +63,6 @@ class PedestrianDataset(VisionDataset):
 
         # offline detector cache (train split only): {frame: {cam: [[x1, y1, x2, y2, score], ...]}}
         self.pseudo_conf_threshold = float(pseudo_conf_threshold)
-        self.pseudo_sigma_m = float(pseudo_sigma_m)
         self.pseudo_suppress_radius_m = float(pseudo_suppress_radius_m)
         self.pseudo_detections = None
         if pseudo_cache and self.is_train:
@@ -135,13 +135,13 @@ class PedestrianDataset(VisionDataset):
 
     def download(self, frame_range):
         num_frame, num_world_bbox, num_imgs_bbox = 0, 0, 0
-        for fname in annotation_files(self.root, self.anno_dir, self.frame_pseudo):
+        for fname in annotation_files(self.root, self.anno_dir, self.include_dropped_frames):
             if not fname.endswith('.json'):
                 continue
             frame = int(fname.split('.')[0])
             if frame in frame_range:
                 num_frame += 1
-                if self.frame_pseudo and not os.path.isfile(os.path.join(self.anno_dir, fname)):
+                if self.include_dropped_frames and not os.path.isfile(os.path.join(self.anno_dir, fname)):
                     self.unlabeled_frames.add(frame)
                 all_pedestrians = load_annotation(self.anno_dir, fname)
                 world_pts, world_pids = [], []
@@ -448,7 +448,7 @@ class PedestrianDataset(VisionDataset):
         ref_xyz[..., 2] = 0  # GT grid points live on z=0
         ref_xyz = geom.apply_4x4(augment.unsqueeze(0), ref_xyz)
         mem_pts = self.vox_util.Ref2Mem(ref_xyz, self.Y, self.Z, self.X)[0]
-        gt_pts = mem_gt_pts[0, :, :2]
+        gt_pts = mem_gt_pts[0, :, :2].int()
 
         worldgrid_mat = np.asarray(self.base.worldcoord_from_worldgrid_mat, dtype=np.float64)
         units_to_m = 0.01 if 'wildtrack' in self.base.__name__.lower() else 1.0
@@ -459,10 +459,9 @@ class PedestrianDataset(VisionDataset):
 
         finite = torch.isfinite(mem_pts[:, :2]).all(dim=1)
         mem_pts, scores = mem_pts[finite, :2], torch.as_tensor(scores)[finite]
-        sigma_x = max(self.pseudo_sigma_m / max(voxel_size_x_m, 1e-6), 0.5)
-        sigma_y = max(self.pseudo_sigma_m / max(voxel_size_y_m, 1e-6), 0.5)
-        radius_x = max(int(np.ceil(3 * sigma_x)), 1)
-        radius_y = max(int(np.ceil(3 * sigma_y)), 1)
+        radius = int(3 * self.kernel_size)
+        kernel = torch.zeros(2 * radius + 1, 2 * radius + 1)
+        basic.draw_umich_gaussian(kernel, (radius, radius), self.kernel_size)
 
         for point, score in zip(mem_pts, scores.tolist()):
             center_x, center_y = point[:2]
@@ -470,19 +469,19 @@ class PedestrianDataset(VisionDataset):
             if x < 0 or x >= self.X or y < 0 or y >= self.Y:
                 continue
             if gt_pts.numel():
-                gt_dist_sq = ((gt_pts[:, 0] - center_x) * voxel_size_x_m) ** 2 + \
-                             ((gt_pts[:, 1] - center_y) * voxel_size_y_m) ** 2
+                gt_dist_sq = ((gt_pts[:, 0] - x) * voxel_size_x_m) ** 2 + \
+                             ((gt_pts[:, 1] - y) * voxel_size_y_m) ** 2
                 if torch.any(gt_dist_sq <= self.pseudo_suppress_radius_m ** 2):
                     continue
 
-            x0, x1 = max(0, x - radius_x), min(self.X, x + radius_x + 1)
-            y0, y1 = max(0, y - radius_y), min(self.Y, y + radius_y + 1)
+            x0, x1 = max(0, x - radius), min(self.X, x + radius + 1)
+            y0, y1 = max(0, y - radius), min(self.Y, y + radius + 1)
             patch_x = torch.arange(x0, x1, dtype=torch.float32)
             patch_y = torch.arange(y0, y1, dtype=torch.float32)
             yy, xx = torch.meshgrid(patch_y, patch_x, indexing='ij')
-            # centre on the integer cell like get_bev_gt, so the peak is exactly 1 there
-            gaussian = torch.exp(-0.5 * (((xx - x) / sigma_x) ** 2 +
-                                         ((yy - y) / sigma_y) ** 2))
+            kernel_x = x0 - x + radius
+            kernel_y = y0 - y + radius
+            gaussian = kernel[kernel_y:kernel_y + y1 - y0, kernel_x:kernel_x + x1 - x0]
             if gt_pts.numel():
                 gt_dx = (gt_pts[:, 0, None, None] - xx) * voxel_size_x_m
                 gt_dy = (gt_pts[:, 1, None, None] - yy) * voxel_size_y_m

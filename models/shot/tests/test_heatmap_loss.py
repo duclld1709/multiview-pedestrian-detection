@@ -49,40 +49,6 @@ def ref_brl(x, target, kernel, pos_thr=0.1, confuse_pred_thr=0.3, beta=0.1):
     return loss / count.clamp(min=1).float()
 
 
-def ref_pseudo_masks(soft_gt, pseudo_target, pseudo_weight):
-    """pseudo_peak_masks from aabl_pl/MVDet_PL."""
-    peak_inds = pseudo_target.eq(1).to(soft_gt.dtype) * soft_gt.lt(1).to(soft_gt.dtype)
-    neg_scale = (1.0 - pseudo_weight).clamp(0.0, 1.0) * (1.0 - peak_inds)
-    return peak_inds, neg_scale
-
-
-def ref_pl_mse(x, target, kernel, pseudo_target, pseudo_weight):
-    soft_gt = _soft_gt(x, target, kernel)
-    _, neg_scale = ref_pseudo_masks(soft_gt, pseudo_target, pseudo_weight)
-    return (neg_scale * (x - soft_gt).pow(2)).sum() / x.numel()
-
-
-def ref_pl_brl(x, target, kernel, pseudo_target, pseudo_weight, pos_thr=0.1, confuse_pred_thr=0.3, beta=0.1):
-    soft_gt = _soft_gt(x, target, kernel)
-    pos_mask = soft_gt >= pos_thr
-    bg_mask = ~pos_mask
-    peak_inds, neg_scale = ref_pseudo_masks(soft_gt, pseudo_target, pseudo_weight)
-    confuse_mask = bg_mask & (x.detach() >= confuse_pred_thr) & ~peak_inds.bool()
-    easy_neg_mask = bg_mask & ~confuse_mask
-    loss = F.mse_loss(x[pos_mask], soft_gt[pos_mask], reduction="sum")
-    loss = loss + (neg_scale[easy_neg_mask] * (x[easy_neg_mask] - soft_gt[easy_neg_mask]).pow(2)).sum()
-    loss = loss + beta * F.mse_loss(x[confuse_mask], torch.ones_like(x[confuse_mask]), reduction="sum")
-    count = pos_mask.sum() + easy_neg_mask.sum() + confuse_mask.sum()
-    return loss / count.float()
-
-
-def ref_pl_peak(x, target, kernel, pseudo_target, pseudo_weight, peak_weight):
-    peak_inds, _ = ref_pseudo_masks(_soft_gt(x, target, kernel), pseudo_target, pseudo_weight)
-    return peak_weight * (pseudo_weight * peak_inds * (x - 1.0).pow(2)).sum() / x.numel()
-
-
-# ---- fixtures -----------------------------------------------------------------
-
 def make_inputs(seed=0, height=60, width=90):
     g = torch.Generator().manual_seed(seed)
     x = (torch.rand(1, 1, height, width, generator=g) * 1.3 - 0.15).requires_grad_()
@@ -148,36 +114,21 @@ def test_pseudo_module_ignored_without_pseudo_inputs():
     assert out['pseudo'].item() == 0
 
 
-def test_pseudo_matches_mvdet_pl():
-    x, target, kernel, pt, pw = make_inputs()
-    for base, ref in ((GaussianMSE(), ref_pl_mse), (BRLGaussianMSE(), ref_pl_brl)):
-        criterion = HeatmapLoss(base, PseudoLabelLoss(peak_weight=0.5))
-        out = loss_and_grad(lambda: _base(criterion(x, target, kernel, pt, pw)), x)
-        assert_same(out, loss_and_grad(lambda: ref(x, target, kernel, pt, pw), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo base')
-        out = loss_and_grad(lambda: criterion(x, target, kernel, pt, pw)['pseudo'], x)
-        assert_same(out, loss_and_grad(lambda: ref_pl_peak(x, target, kernel, pt, pw, 0.5), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo peak')
+def test_full_grid_pseudo_loss():
+    x, gt, kernel, target, weight = make_inputs()
+    for base in (GaussianMSE(), BRLGaussianMSE()):
+        out = HeatmapLoss(base, PseudoLabelLoss())(x, gt, kernel, target, weight)
+        assert torch.equal(out['base'], base(x, gt, kernel))
+        expected = 0.01 * (weight * (x - target).square()).mean()
+        assert_same(loss_and_grad(lambda: out['pseudo'], x),
+                    loss_and_grad(lambda: expected, x), exact=False)
 
-
-def test_ablation_switches():
-    x, target, kernel, pt, pw = make_inputs()
-    # peak loss off: no pseudo term, peaks stay in the base loss with only (1 - w) scaling
-    out = HeatmapLoss(GaussianMSE(), PseudoLabelLoss(peak_loss=False))(x, target, kernel, pt, pw)
-    assert out['pseudo'].item() == 0
-    soft_gt = _soft_gt(x, target, kernel)
-    expected = ((1 - pw) * (x - soft_gt).pow(2)).sum() / x.numel()
-    assert torch.allclose(out['base'], expected)
-    # neg reweight off and no pseudo blobs: base loss falls back to the original value
-    zeros = torch.zeros_like(pt)
-    out = HeatmapLoss(BRLGaussianMSE(), PseudoLabelLoss(neg_reweight=False))(x, target, kernel, zeros, zeros)
-    assert torch.allclose(out['base'], ref_brl(x, target, kernel))
-    try:
-        PseudoLabelLoss(neg_reweight=False, peak_loss=False)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError('both pseudo parts disabled must raise')
+    # An empty frame contributes zero to the batch mean.
+    mixed_target = torch.cat([target, torch.zeros_like(target)])
+    mixed_weight = torch.cat([weight, torch.zeros_like(weight)])
+    mixed_pred = torch.cat([x, x])
+    mixed_loss = PseudoLabelLoss()(mixed_pred, mixed_target, mixed_weight)
+    torch.testing.assert_close(mixed_loss, expected / 2)
 
 
 def test_brl_no_mirror():

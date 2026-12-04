@@ -21,8 +21,8 @@ class PedestrianDataModule(pl.LightningDataModule):
             drop_mode: str = 'instance',
             pseudo_cache: Optional[str] = None,
             pseudo_conf_threshold: float = 0.5,
-            pseudo_sigma_m: float = 0.15,
             pseudo_suppress_radius_m: float = 0.0,
+            pseudo_on_dropped_frames: bool = False,
     ):
         super().__init__()
         self.data_dir = data_dir
@@ -39,8 +39,8 @@ class PedestrianDataModule(pl.LightningDataModule):
         self.drop_mode = drop_mode
         # offline detector pseudo labels, train split only (needs model.use_pseudo_labels true)
         self.pseudo_cache = pseudo_cache
+        self.pseudo_on_dropped_frames = pseudo_on_dropped_frames
         self.pseudo_conf_threshold = pseudo_conf_threshold
-        self.pseudo_sigma_m = pseudo_sigma_m  # matches the 0.15 m GT kernel
         self.pseudo_suppress_radius_m = pseudo_suppress_radius_m
         self.dataset = os.path.basename(self.data_dir)
 
@@ -66,8 +66,8 @@ class PedestrianDataModule(pl.LightningDataModule):
                 drop_ratio=self.drop_ratio,
                 drop_mode=self.drop_mode,
                 pseudo_cache=self.pseudo_cache,
+                pseudo_on_dropped_frames=self.pseudo_on_dropped_frames,
                 pseudo_conf_threshold=self.pseudo_conf_threshold,
-                pseudo_sigma_m=self.pseudo_sigma_m,
                 pseudo_suppress_radius_m=self.pseudo_suppress_radius_m,
             )
         if stage == 'fit' or stage == 'validate':

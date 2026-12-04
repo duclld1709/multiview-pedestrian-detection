@@ -118,7 +118,7 @@ class DPerspTransDetector(nn.Module):
         return warped_feat
 
     def _frame_training_loss(self, map_result, imgs_result, map_gt, imgs_gt,
-                             pseudo_target, frame_pseudo, cameras, alpha):
+                             pseudo_target, pseudo_weight, frame_pseudo, cameras, alpha):
         unknown = frame_pseudo.to(map_result.device).bool()
         known = ~unknown
         base_loss = map_result.sum() * 0 + imgs_result.sum() * 0
@@ -128,7 +128,8 @@ class DPerspTransDetector(nn.Module):
             base_loss = base_loss + alpha * self.criterion(
                 imgs_result[camera_mask], imgs_gt[camera_mask], self.img_kernel)['base']
         pseudo_loss = self.criterion.frame_pseudo_loss(
-            map_result[unknown], pseudo_target[unknown.to(pseudo_target.device)])
+            map_result[unknown], pseudo_target[unknown.to(pseudo_target.device)],
+            pseudo_weight[unknown.to(pseudo_weight.device)])
         return base_loss, pseudo_loss, map_result
 
     def forward(self, imgs, imgs_gt=None, map_gt=None, alpha=0, visualize=False, pseudo_target=None,
@@ -147,7 +148,7 @@ class DPerspTransDetector(nn.Module):
             return map_result, [i[None] for i in imgs_result]
         if frame_pseudo is not None:
             return self._frame_training_loss(map_result, imgs_result, map_gt, imgs_gt,
-                                             pseudo_target, frame_pseudo, N, alpha)
+                                             pseudo_target, pseudo_weight, frame_pseudo, N, alpha)
         # training returns (base_loss, pseudo_loss, map_result)
         if self.criterion is not None:
             # HeatmapLoss: target = max-pool + Gaussian (MVDet convention); pseudo labels only on the BEV map
@@ -164,11 +165,14 @@ class DPerspTransDetector(nn.Module):
     def get_imgcoord2worldgrid_matrices(self, intrinsic_matrices, extrinsic_matrices, worldgrid2worldcoord_mat, depth_margin):
         projection_matrices = {}
         for cam in range(self.num_cam):
+            # Preserve SHOT's cumulative plane heights on a private copy so the
+            # dataset retains its ground-plane calibration for pseudo labels.
+            plane_extrinsic = extrinsic_matrices[cam].copy()
             for i in range(self.depth_scales):
                 # intrinsic_matrices [4,4] @ extrinsic_matrices [4,4] @ worldgrid2worldcoord_mat [4,4]
                 # inv: worldgrid2worldcoord_mat-1 @ extrinsic_matrices-1 @ intrinsic_matrices-1
-                extrinsic_matrices[cam][:,3] = extrinsic_matrices[cam][:,3]+extrinsic_matrices[cam][:,2]*i*depth_margin
-                worldcoord2imgcoord_mat = intrinsic_matrices[cam] @ np.delete(extrinsic_matrices[cam], 2, 1)
+                plane_extrinsic[:, 3] += plane_extrinsic[:, 2] * i * depth_margin
+                worldcoord2imgcoord_mat = intrinsic_matrices[cam] @ np.delete(plane_extrinsic, 2, 1)
                 worldgrid2imgcoord_mat = worldcoord2imgcoord_mat @ worldgrid2worldcoord_mat
                 imgcoord2worldgrid_mat = np.linalg.inv(worldgrid2imgcoord_mat)
                 # image of shape C,H,W (C,N_row,N_col); indexed as x,y,w,h (x,y,n_col,n_row)

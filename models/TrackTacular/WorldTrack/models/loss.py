@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from utils import basic
+from utils.frame_pseudo import FramePseudoLoss
 
 
 class SimpleLoss(torch.nn.Module):
@@ -141,48 +142,9 @@ class BRLFocalLoss(torch.nn.Module):
         return loss
 
 
-class PseudoLabelLoss(torch.nn.Module):
-    '''Offline-detector pseudo labels on the BEV center heatmap (focal version).
-
-    pseudo_target is a max of Gaussian blobs (peak = 1) around projected detections,
-    pseudo_weight the same blobs scaled by detector score; both are zero near kept GT.
-    Two parts, switchable separately:
-      - neg_reweight: scale the GT negative term by (1 - pseudo_weight)
-      - positive_region: peak (default) or all nonzero Gaussian support; selected cells leave the base negative/confuse terms
-      - peak_loss:    score-weighted positive focal term on selected pseudo cells (x peak_weight);
-                      the selected cells are then taken out of the GT negative / confuse terms
-    '''
-
-    def __init__(self, peak_weight=0.01, neg_reweight=True, peak_loss=True, positive_region='peak'):
-        super(PseudoLabelLoss, self).__init__()
-        if not (neg_reweight or peak_loss):
-            raise ValueError('PseudoLabelLoss needs neg_reweight and/or peak_loss')
-        if positive_region not in ('peak', 'gaussian'):
-            raise ValueError('pseudo_positive_region must be peak or gaussian')
-        if positive_region == 'gaussian' and not peak_loss:
-            raise ValueError('pseudo_positive_region=gaussian requires the pseudo positive loss')
-        self.positive_region = positive_region
-        self.peak_weight = peak_weight
-        self.neg_reweight = neg_reweight
-        self.peak_loss = peak_loss
-
-    def masks(self, gt, pseudo_target, pseudo_weight):
-        '''Returns (peak_mask, neg_weight, ignore_mask) for the base loss hooks.'''
-        # In gaussian mode all rasterized support uses the positive branch.
-        # Gaussian x detector confidence remains the weight, not the target.
-        support = pseudo_target.gt(0) if self.positive_region == 'gaussian' else pseudo_target.eq(1)
-        peak_mask = support & gt.lt(1)
-        neg_weight = (1.0 - pseudo_weight).clamp(0.0, 1.0) if self.neg_reweight else None
-        ignore_mask = peak_mask if self.peak_loss else None
-        return peak_mask, neg_weight, ignore_mask
-
-    def forward(self, pred, gt, peak_mask, pseudo_weight):
-        '''``pred`` is already sigmoided, as for FocalLoss.'''
-        if not self.peak_loss:
-            return pred.new_zeros(())
-        loss = torch.log(pred) * torch.pow(1 - pred, 2) * pseudo_weight * peak_mask.float()
-        # normalised by the number of GT peaks, like the GT focal loss
-        return self.peak_weight * -loss.sum() / gt.eq(1).float().sum().clamp(min=1)
+class PseudoLabelLoss(FramePseudoLoss):
+    def __init__(self, weight=0.01):
+        super().__init__('focal_probs', weight)
 
 
 class HeatmapLoss(torch.nn.Module):
@@ -198,13 +160,11 @@ class HeatmapLoss(torch.nn.Module):
         self.pseudo = pseudo
 
     def forward(self, pred, gt, pseudo_target=None, pseudo_weight=None):
-        if self.pseudo is None or pseudo_target is None:
-            return {'base': self.base(pred, gt), 'pseudo': pred.new_zeros(())}
-        pseudo_target = pseudo_target.to(pred.device, dtype=pred.dtype)
-        pseudo_weight = pseudo_weight.to(pred.device, dtype=pred.dtype)
-        peak_mask, neg_weight, ignore_mask = self.pseudo.masks(gt, pseudo_target, pseudo_weight)
-        return {'base': self.base(pred, gt, neg_weight=neg_weight, ignore_mask=ignore_mask),
-                'pseudo': self.pseudo(pred, gt, peak_mask, pseudo_weight)}
+        base = self.base(pred, gt)
+        pseudo = pred.new_zeros(())
+        if self.pseudo is not None and pseudo_target is not None:
+            pseudo = self.pseudo(pred, pseudo_target, pseudo_weight)
+        return {'base': base, 'pseudo': pseudo}
 
 
 def balanced_mse_loss(pred, gt, valid=None):

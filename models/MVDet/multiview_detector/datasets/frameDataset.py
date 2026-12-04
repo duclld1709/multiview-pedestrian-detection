@@ -14,7 +14,7 @@ class frameDataset(VisionDataset):
     def __init__(self, base, train=True, transform=ToTensor(), target_transform=ToTensor(),
                  reID=False, grid_reduce=4, img_reduce=4, train_ratio=0.9, force_download=True,
                  drop_ratio=0, drop_mode='instance', pseudo_cache=None, pseudo_conf_threshold=0.5,
-                 pseudo_sigma_m=0.1 * (20 / 4) ** 0.5, pseudo_suppress_radius_m=0.0):
+                 pseudo_suppress_radius_m=0.0, pseudo_on_dropped_frames=False):
         super().__init__(base.root, transform=transform, target_transform=target_transform)
 
         map_sigma, map_kernel_size = 20 / grid_reduce, 20
@@ -29,7 +29,6 @@ class frameDataset(VisionDataset):
         # offline detector cache for pseudo labels (train set only)
         self.pseudo_cache = None
         self.pseudo_conf_threshold = float(pseudo_conf_threshold)
-        self.pseudo_sigma_m = float(pseudo_sigma_m)
         self.pseudo_suppress_radius_m = float(pseudo_suppress_radius_m)
         if pseudo_cache:
             with open(pseudo_cache, 'r') as cache_file:
@@ -43,6 +42,7 @@ class frameDataset(VisionDataset):
 
         self.unlabeled_frames = set()
         self.frame_pseudo = bool(train and drop_mode == 'frame' and drop_ratio > 0 and pseudo_cache)
+        self.include_dropped_frames = self.frame_pseudo and pseudo_on_dropped_frames
         if drop_ratio > 0:
             drop_tag = int(drop_ratio)  # 20.0 -> drop_20 (not drop_20.0)
             # instance: drop_XX (people dropped per frame); frame: frame_drop_XX (dropped frames have no JSON)
@@ -112,12 +112,12 @@ class frameDataset(VisionDataset):
         np.savetxt(self.gt_fpath, og_gt, '%d')
 
     def download(self, frame_range):
-        for fname in annotation_files(self.root, self.anno_dir, self.frame_pseudo):
+        for fname in annotation_files(self.root, self.anno_dir, self.include_dropped_frames):
             if not fname.endswith('.json'):
                 continue
             frame = int(fname.split('.')[0])
             if frame in frame_range:
-                if self.frame_pseudo and not os.path.isfile(os.path.join(self.anno_dir, fname)):
+                if self.include_dropped_frames and not os.path.isfile(os.path.join(self.anno_dir, fname)):
                     self.unlabeled_frames.add(frame)
                 all_pedestrians = load_annotation(self.anno_dir, fname)
                 i_s, j_s, v_s = [], [], []
@@ -206,12 +206,9 @@ class frameDataset(VisionDataset):
         gt_array = map_gt.detach().cpu().numpy().squeeze()
         gt_rows, gt_cols = np.nonzero(gt_array > 0)
         cell_size_m = 0.1 * self.grid_reduce / 4.0
-        sigma_cells = max(self.pseudo_sigma_m / cell_size_m, 0.5)
         suppress_cells = self.pseudo_suppress_radius_m / cell_size_m
-        radius = max(int(np.ceil(3.0 * sigma_cells)), 1)
-        kernel_axis = np.arange(-radius, radius + 1, dtype=np.float32)
-        kernel_y, kernel_x = np.meshgrid(kernel_axis, kernel_axis, indexing='ij')
-        gaussian = np.exp(-(kernel_x ** 2 + kernel_y ** 2) / (2.0 * sigma_cells ** 2))
+        gaussian = self.map_kernel[0, 0].numpy()
+        radius = gaussian.shape[0] // 2
 
         for camera_key, boxes in frame_detections.items():
             try:

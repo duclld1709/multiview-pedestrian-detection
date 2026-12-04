@@ -25,9 +25,7 @@ from multiview_detector.loss import FocalLoss, BRLFocalLoss, PseudoLabelLoss, He
 
 def build_focal_loss(args):
     frame_pseudo = validate_frame_pseudo(
-        args.drop_mode, args.drop_ratio, args.use_pseudo_labels,
-        args.pseudo_neg_reweight, args.pseudo_no_neg_reweight,
-        args.pseudo_no_peak_loss, args.pseudo_loss_weight, args.pseudo_positive_region)
+        args.drop_mode, args.drop_ratio, args.use_pseudo_labels, args.pseudo_loss_weight)
     if args.loss == 'brl':
         base = BRLFocalLoss(
             pos_thr=args.brl_pos_thr,
@@ -39,21 +37,14 @@ def build_focal_loss(args):
         base = FocalLoss()
     pseudo = None
     if args.use_pseudo_labels and not frame_pseudo:
-        pseudo = PseudoLabelLoss(
-            peak_weight=args.pseudo_loss_weight,
-            neg_reweight=(args.pseudo_neg_reweight if args.pseudo_neg_reweight is not None else not args.pseudo_no_neg_reweight),
-            peak_loss=not args.pseudo_no_peak_loss,
-            positive_region=args.pseudo_positive_region,
-        )
+        pseudo = PseudoLabelLoss(args.pseudo_loss_weight)
     criterion = HeatmapLoss(base, pseudo)
     criterion.frame_pseudo_loss = FramePseudoLoss('focal_logits', args.pseudo_loss_weight) if frame_pseudo else None
     return criterion
 
 
 def main(args):
-    validate_frame_pseudo(args.drop_mode, args.drop_ratio, args.use_pseudo_labels,
-                         args.pseudo_neg_reweight, args.pseudo_no_neg_reweight,
-                         args.pseudo_no_peak_loss, args.pseudo_loss_weight, args.pseudo_positive_region)
+    validate_frame_pseudo(args.drop_mode, args.drop_ratio, args.use_pseudo_labels, args.pseudo_loss_weight)
     if args.use_mse and args.loss == 'brl':
         raise ValueError('--use_mse 1 replaces the focal heatmap loss, so BRL would be ignored; use --loss focal')
     if args.use_mse and args.use_pseudo_labels:
@@ -99,8 +90,8 @@ def main(args):
                              dropout=args.dropcam, augmentation=args.augmentation, drop_ratio=args.drop_ratio,
                              drop_mode=args.drop_mode,
                              pseudo_cache=args.pseudo_cache if args.use_pseudo_labels else None,
+                             pseudo_on_dropped_frames=args.pseudo_on_dropped_frames,
                              pseudo_conf_threshold=args.pseudo_conf_threshold,
-                             pseudo_sigma_m=args.pseudo_sigma_m,
                              pseudo_suppress_radius_m=args.pseudo_suppress_radius_m)
     test_set = frameDataset(base, train=False, world_reduce=args.world_reduce,
                             img_reduce=args.img_reduce, world_kernel_size=args.world_kernel_size,
@@ -130,13 +121,9 @@ def main(args):
         loss_tag = 'focal'
     if args.use_pseudo_labels:
         loss_tag += (f'_pseudo_w{args.pseudo_loss_weight:g}_c{args.pseudo_conf_threshold:g}'
-                     f'_s{args.pseudo_sigma_m:g}_r{args.pseudo_suppress_radius_m:g}')
-        if args.pseudo_no_neg_reweight:
-            loss_tag += '_noneg'
-        if args.pseudo_no_peak_loss:
-            loss_tag += '_nopeak'
-        if args.pseudo_positive_region == 'gaussian':
-            loss_tag += '_posgaussian'
+                     f'_r{args.pseudo_suppress_radius_m:g}')
+        if args.drop_mode == 'frame' and args.drop_ratio > 0 and args.pseudo_on_dropped_frames:
+            loss_tag += '_dropped_pl'
     log_root = f'logs/{args.dataset}/{drop_tag}/{loss_tag}'
     if args.resume is None:
         logdir = f'{log_root}/{"debug_" if is_debug else ""}{"SS_" if args.semi_supervised else ""}' \
@@ -270,28 +257,16 @@ if __name__ == '__main__':
     # Pseudo labels from an offline 2D detector (BEV map only, train set only)
     parser.add_argument('--use_pseudo_labels', action='store_true',
                         help='add offline detector evidence to the BEV training loss')
+    parser.add_argument('--pseudo_on_dropped_frames', action='store_true',
+                        help='include fully dropped train frames for BEV pseudo supervision in frame mode')
     parser.add_argument('--pseudo_cache', type=str, default=None,
                         help='JSON detection cache (same format for every model)')
-    parser.add_argument('--pseudo_loss_weight', type=float, default=0.0,
-                        help='pseudo-peak weight for instance-drop; whole pseudo BEV loss weight for frame-drop')
+    parser.add_argument('--pseudo_loss_weight', type=float, default=0.01,
+                        help='weight of the confidence-weighted BEV pseudo loss')
     parser.add_argument('--pseudo_conf_threshold', type=float, default=0.5,
                         help='min detector score for a pseudo label')
-    parser.add_argument('--pseudo_sigma_m', type=float, default=0.25,
-                        help='std of the pseudo BEV Gaussian in metres (default matches the 0.25 m GT kernel)')
     parser.add_argument('--pseudo_suppress_radius_m', type=float, default=0.0,
                         help='drop pseudo labels within this radius of a kept GT')
-    parser.add_argument('--pseudo_no_neg_reweight', action='store_true', default=None,
-                        help='ablation: do not scale the GT negative term by (1 - pseudo_weight)')
-    parser.add_argument('--pseudo_positive_region', choices=['peak', 'gaussian'], default='peak',
-                        help='instance mode: positive pseudo loss on peaks or all Gaussian support')
-    peak_options = parser.add_mutually_exclusive_group()
-    peak_options.add_argument('--pseudo_no_peak_loss', action='store_true', default=True,
-                              help='disable the pseudo-peak term (default)')
-    peak_options.add_argument('--pseudo_peak_loss', dest='pseudo_no_peak_loss', action='store_false',
-                              help='enable the pseudo-peak term with --pseudo_loss_weight')
-
-    parser.add_argument('--pseudo_neg_reweight', action='store_true', default=None,
-                        help='explicitly enable negative reweighting; incompatible with frame-drop + pseudo')
 
     args = parser.parse_args()
 

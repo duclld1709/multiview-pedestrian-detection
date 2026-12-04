@@ -61,53 +61,6 @@ def ref_brl(output, target, mask=None, pos_thr=0.1, confuse_pred_thr=0.4, beta=0
     return -(pos_loss + neg_loss + confuse_loss) / num_pos
 
 
-def ref_pl_masks(target, pseudo_target, pseudo_weight):
-    """pseudo_peak_masks from aabl_pl/MVDeTr."""
-    peak_inds = pseudo_target.eq(1).float() * target.lt(1).float()
-    neg_scale = (1.0 - pseudo_weight).clamp(0.0, 1.0) * (1.0 - peak_inds)
-    return peak_inds, neg_scale
-
-
-def ref_pl_focal(output, target, pseudo_target, pseudo_weight):
-    """FocalLoss with pseudo targets from aabl_pl/MVDeTr."""
-    output = _sigmoid(output)
-    pos_inds = target.eq(1).float()
-    _, neg_scale = ref_pl_masks(target, pseudo_target, pseudo_weight)
-    neg_inds = target.lt(1).float() * neg_scale
-    neg_weights = torch.pow(1 - target, 4)
-    pos_loss = (torch.log(output) * torch.pow(1 - output, 2) * pos_inds).sum()
-    neg_loss = (torch.log(1 - output) * torch.pow(output, 2) * neg_weights * neg_inds).sum()
-    num_pos = pos_inds.sum()
-    return -(pos_loss + neg_loss) / num_pos if num_pos > 0 else -neg_loss
-
-
-def ref_pl_brl(output, target, pseudo_target, pseudo_weight, pos_thr=0.1, confuse_pred_thr=0.4, beta=0.05):
-    """BRLFocalLoss_v2 with pseudo targets from aabl_pl/MVDeTr."""
-    output = _sigmoid(output)
-    pos_inds = target.eq(1).float()
-    neg_inds = target.lt(1).float()
-    bg_inds = (target < pos_thr).float()
-    peak_inds, neg_scale = ref_pl_masks(target, pseudo_target, pseudo_weight)
-    neg_weights = torch.pow(1 - target, 4)
-    confuse_inds = bg_inds * (output.detach() >= confuse_pred_thr).float() * (1.0 - peak_inds)
-    easy_neg_inds = neg_inds * (1.0 - confuse_inds) * neg_scale
-    pos_loss = (torch.log(output) * torch.pow(1 - output, 2) * pos_inds).sum()
-    neg_loss = (torch.log(1 - output) * torch.pow(output, 2) * neg_weights * easy_neg_inds).sum()
-    confuse_loss = beta * (torch.log(output) * torch.pow(1 - output, 2) * confuse_inds).sum()
-    num_pos = pos_inds.sum()
-    return -(pos_loss + neg_loss + confuse_loss) / num_pos if num_pos > 0 else -(neg_loss + confuse_loss)
-
-
-def ref_pl_peak(output, target, pseudo_target, pseudo_weight):
-    """pseudo_peak_loss from aabl_pl/MVDeTr (before lambda)."""
-    output = _sigmoid(output)
-    peak_inds, _ = ref_pl_masks(target, pseudo_target, pseudo_weight)
-    loss = torch.log(output) * torch.pow(1 - output, 2) * pseudo_weight * peak_inds
-    return -loss.sum() / target.eq(1).float().sum().clamp(min=1)
-
-
-# ---- fixtures -----------------------------------------------------------------
-
 def make_inputs(seed=0, height=60, width=90):
     g = torch.Generator().manual_seed(seed)
     heatmap = np.zeros([height, width], dtype=np.float32)
@@ -168,48 +121,25 @@ def test_pseudo_module_ignored_without_pseudo_inputs():
     assert out['pseudo'].item() == 0
 
 
-def test_pseudo_matches_aabl_pl():
-    x, target, pt, pw = make_inputs()
-    peaks = int((pt.eq(1) & target.lt(1)).sum())
-    assert peaks == 3, f'fixture should have 3 pseudo peaks, got {peaks}'
-    for base, ref in ((FocalLoss(), ref_pl_focal), (BRLFocalLoss(), ref_pl_brl)):
-        criterion = HeatmapLoss(base, PseudoLabelLoss(peak_weight=0.5))
-        out = loss_and_grad(lambda: criterion(x, target, None, pt, pw)['base'], x)
-        assert_same(out, loss_and_grad(lambda: ref(x, target, pt, pw), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo base')
-        out = loss_and_grad(lambda: criterion(x, target, None, pt, pw)['pseudo'], x)
-        assert_same(out, loss_and_grad(lambda: 0.5 * ref_pl_peak(x, target, pt, pw), x),
-                    exact=False, name=f'{type(base).__name__} + pseudo peak')
+def test_full_grid_pseudo_loss():
+    x, gt, target, weight = make_inputs()
+    pred = x
+    probability = _sigmoid(x)
+    peak = target.eq(1)
+    positive = -(1 - probability).square() * probability.log()
+    negative = -probability.square() * (1 - probability).log() * (1 - target).pow(4)
+    expected = 0.01 * (weight * torch.where(peak, positive, negative)).sum() / peak.sum()
+    for base in (FocalLoss(), BRLFocalLoss()):
+        out = HeatmapLoss(base, PseudoLabelLoss())(pred, gt, None, target, weight)
+        assert torch.equal(out['base'], base(pred, gt, None))
+        torch.testing.assert_close(out['pseudo'], expected)
 
-
-def test_ablation_switches():
-    x, target, pt, pw = make_inputs()
-    p = _sigmoid(x)
-    neg_term = torch.log(1 - p) * torch.pow(p, 2) * torch.pow(1 - target, 4) * target.lt(1).float()
-    pos_term = (torch.log(p) * torch.pow(1 - p, 2) * target.eq(1).float()).sum()
-    num_pos = target.eq(1).float().sum()
-    # peak loss off: no pseudo term, peaks stay in the negative term with only (1 - w) scaling
-    out = HeatmapLoss(FocalLoss(), PseudoLabelLoss(peak_loss=False))(x, target, None, pt, pw)
-    assert out['pseudo'].item() == 0
-    assert torch.allclose(out['base'], -(pos_term + ((1 - pw) * neg_term).sum()) / num_pos)
-    # neg reweight off: peaks removed from the negative term, everything else full weight
-    peak = (pt.eq(1) & target.lt(1)).float()
-    out = HeatmapLoss(FocalLoss(), PseudoLabelLoss(neg_reweight=False))(x, target, None, pt, pw)
-    assert torch.allclose(out['base'], -(pos_term + ((1 - peak) * neg_term).sum()) / num_pos)
-    assert out['pseudo'].item() > 0
-    try:
-        PseudoLabelLoss(neg_reweight=False, peak_loss=False)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError('both pseudo parts disabled must raise')
-
-
-def test_peak_term_pulls_up():
-    x, target, pt, pw = make_inputs()
-    peak = pt.eq(1) & target.lt(1)
-    _, g = loss_and_grad(lambda: HeatmapLoss(FocalLoss(), PseudoLabelLoss())(x, target, None, pt, pw)['pseudo'], x)
-    assert (g[peak] < 0).all() and (g[~peak] == 0).all()
+    # An empty frame contributes zero to the batch mean.
+    mixed_target = torch.cat([target, torch.zeros_like(target)])
+    mixed_weight = torch.cat([weight, torch.zeros_like(weight)])
+    mixed_pred = torch.cat([pred, pred])
+    mixed_loss = PseudoLabelLoss()(mixed_pred, mixed_target, mixed_weight)
+    torch.testing.assert_close(mixed_loss, expected / 2)
 
 
 def _base(out):
