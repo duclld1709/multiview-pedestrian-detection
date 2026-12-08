@@ -122,7 +122,7 @@ def test_full_grid_pseudo_loss():
     peak = target.eq(1)
     positive = -(1 - probability).square() * probability.log()
     negative = -probability.square() * (1 - probability).log() * (1 - target).pow(4)
-    expected = 0.01 * (weight * torch.where(peak, positive, negative)).sum() / peak.sum()
+    expected = 0.1 * (weight * torch.where(peak, positive, negative)).sum() / peak.sum()
     for base in (FocalLoss(), BRLFocalLoss()):
         out = HeatmapLoss(base, PseudoLabelLoss())(pred, gt, target, weight)
         assert torch.equal(out['base'], base(pred, gt))

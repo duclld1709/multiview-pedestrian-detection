@@ -13,7 +13,7 @@ from torch import nn
 import torch.nn.functional as F
 
 
-def validate_frame_pseudo(drop_mode, drop_ratio, use_pseudo_labels, weight=0.01):
+def validate_frame_pseudo(drop_mode, drop_ratio, use_pseudo_labels, weight=0.1):
     if not math.isfinite(weight) or weight < 0:
         raise ValueError('pseudo_loss_weight must be finite and non-negative')
     return drop_mode == 'frame' and drop_ratio > 0 and use_pseudo_labels
@@ -35,7 +35,7 @@ def load_annotation(anno_dir, name):
 
 class FramePseudoLoss(nn.Module):
     """Confidence-weighted native BEV loss, normalized independently per frame."""
-    def __init__(self, kind='focal_logits', weight=0.01):
+    def __init__(self, kind='focal_logits', weight=0.1):
         super().__init__()
         if kind not in ('mse', 'focal_logits', 'focal_probs'):
             raise ValueError(f'Unknown frame pseudo loss: {kind}')

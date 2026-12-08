@@ -143,7 +143,7 @@ class BRLFocalLoss(torch.nn.Module):
 
 
 class PseudoLabelLoss(FramePseudoLoss):
-    def __init__(self, weight=0.01):
+    def __init__(self, weight=0.1):
         super().__init__('focal_probs', weight)
 
 

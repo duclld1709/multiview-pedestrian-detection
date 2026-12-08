@@ -119,7 +119,7 @@ def test_full_grid_pseudo_loss():
     for base in (GaussianMSE(), BRLGaussianMSE()):
         out = HeatmapLoss(base, PseudoLabelLoss())(x, gt, kernel, target, weight)
         assert torch.equal(out['base'], base(x, gt, kernel))
-        expected = 0.01 * (weight * (x - target).square()).mean()
+        expected = 0.1 * (weight * (x - target).square()).mean()
         assert_same(loss_and_grad(lambda: out['pseudo'], x),
                     loss_and_grad(lambda: expected, x), exact=False)
 

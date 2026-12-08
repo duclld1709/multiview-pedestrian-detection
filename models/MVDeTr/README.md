@@ -104,7 +104,7 @@ The native GT kernel produces a unit Gaussian at each retained cell. Pixel-wise 
 give the target and the score-weighted confidence map. With `pseudo_suppress_radius_m=0`,
 centres landing on observed GT cells are discarded and both maps are zero at those cells.
 The pseudo loss is the confidence-weighted native loss normalized per frame by the number of distinct unit peaks (at least one in the denominator).
-It is added independently to the base loss with `pseudo_loss_weight=0.01`.
+It is added independently to the base loss with `pseudo_loss_weight=0.1`.
 
 ### Ablation
 Common flags: `-d wildtrack --drop_ratio {0,20,45,60} --cls_thres 0.6`; `P` = `--use_pseudo_labels --pseudo_cache <cache.json>`. Each configuration writes to its own log dir (`logs/<dataset>/<drop>/<loss_tag>/...`).

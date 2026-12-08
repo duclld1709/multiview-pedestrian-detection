@@ -103,7 +103,7 @@ DROP=60          # mức drop nhãn: 20 / 45 / 60
 
 Ghi chú:
 - **AABL** trong code có tên là `brl`. Loss gốc: MVDet/SHOT = `mse`, MVDeTr/EarlyBird/TrackTacular = `focal`.
-- Cụm 4 và 5 dùng pseudo loss độc lập trên lưới BEV với trọng số mặc định 0.01. Ngưỡng confidence mặc định là 0.5. Với bán kính 0 m, chỉ ô trùng tâm GT bị loại.
+- Cụm 4 và 5 dùng pseudo loss độc lập trên lưới BEV với trọng số mặc định 0.1. Ngưỡng confidence mặc định là 0.5. Với bán kính 0 m, chỉ ô trùng tâm GT bị loại.
 - MVDet, MVDeTr, SHOT **tự test sau khi train**; kết quả nằm trong `logs/.../log.txt` (trong thư mục của model).
 - EarlyBird, TrackTacular cần **chạy lệnh test riêng** (mục 5).
 

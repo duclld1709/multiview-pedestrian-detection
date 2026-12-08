@@ -2,5 +2,5 @@ from .frame_pseudo import FramePseudoLoss
 
 
 class PseudoLabelLoss(FramePseudoLoss):
-    def __init__(self, weight=0.01):
+    def __init__(self, weight=0.1):
         super().__init__('mse', weight)

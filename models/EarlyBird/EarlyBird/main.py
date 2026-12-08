@@ -37,7 +37,7 @@ class WorldTrackModel(pl.LightningModule):
             brl_beta=0.05,
             brl_no_mirror=False,
             use_pseudo_labels=False,
-            pseudo_loss_weight=0.01,
+            pseudo_loss_weight=0.1,
             use_tracking_loss: bool = True,
     ):
         super().__init__()
