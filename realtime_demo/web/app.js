@@ -261,6 +261,27 @@ function drawBev(people = lastPeople) {
   ctx.restore();
 }
 compactMap.addEventListener('change', () => drawBev());
+$('bev').addEventListener('click', event => {
+  if (state?.phase !== 'paused' || !lastPeople.length ||
+      displayedPrediction !== predictionKey(state) || rendering) return;
+  const canvas = event.currentTarget;
+  const bounds = canvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
+  const y = (event.clientY - bounds.top) * canvas.height / bounds.height;
+  const {padding, scale} = scene.map;
+  const [xMin, , , yMax] = scene.site.bounds;
+  let nearest = -1, distance = 11;
+  lastPeople.forEach((person, index) => {
+    const personX = padding + (person.x - xMin) * scale;
+    const personY = padding + (yMax - person.y) * scale;
+    const candidate = Math.hypot(x - personX, y - personY);
+    if (candidate <= distance) { nearest = index; distance = candidate; }
+  });
+  if (nearest < 0) return;
+  selectedPerson = nearest;
+  drawCameras();
+  drawBev();
+});
 function updateCameraButtons() {
   const canChange = state.phase === 'paused' && state.source_ready && state.camera_toggles && !cameraPending;
   for (const [id, {div, button}] of cards) {

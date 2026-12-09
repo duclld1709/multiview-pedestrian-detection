@@ -287,6 +287,7 @@ main {
 .camera-card.off canvas { opacity: .24; }
 .camera-card.off .camera-toggle { color: var(--accent); }
 .bev-area { position: absolute; left: 40%; top: 26.2963%; width: 26.6667%; pointer-events: none; }
+#bev { pointer-events: auto; cursor: crosshair; }
 #bev { display: block; width: 104.6875%; height: auto; margin: -2.34375% 0 0 -2.34375%; }
 .bev-metrics {
   position: absolute;
