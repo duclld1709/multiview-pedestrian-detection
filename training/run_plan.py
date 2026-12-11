@@ -10,8 +10,11 @@ Stage 3, 80/20 backups for questions about missing annotations:
                                      (mvdetr: decode threshold 0.6 as in the original MVDeTr; all others 0.4)
 Stage 4, WaveTrack only, split of the original BEVNet demo checkpoint (bevnet_wave_s4test.pt): last 87 frames test
     {mvdetr,mvdet,bevnet}_s4test, {mvdetr,mvdet}_s4test_drop60, {mvdetr,mvdet}_s4test_drop60_aabl_pl
-Stage 5, WaveTrack only, 80/20, the original AABL schedule (MVDeTr: 10 epochs) for both arms of the comparison:
-    mvdet_drop60_e10, mvdet_drop60_aabl_pl_e10
+Stage 5, WaveTrack only, 80/20, the original AABL schedule (MVDeTr: 10 epochs) for every arm of the comparison:
+    {mvdet,mvdetr}_full_e10              full labels (upper bound)
+    {mvdet,mvdetr}_drop60_e10            60 % of train people removed (lower bound)
+    {mvdet,mvdetr}_drop60_aabl_pl_e10    + AABL + PL;  _drop60_aabl_e10 / _drop60_pl_e10: each part alone
+    (mvdetr runs with AABL or PL decode at 0.6 as in the original MVDeTr)
 
     python -m training.run_plan                 # everything (WaveTrack)
     python -m training.run_plan --preset wildtrack --dataset <Wildtrack> --runs-dir runs/wildtrack --pseudo-cache <json>
@@ -54,8 +57,14 @@ PLAN = [
     ('mvdet_s4test_drop60_aabl_pl', ['--arch', 'mvdet-lite', *S4TEST, *DROP_PL], None),
     # 40 epochs memorize the missing labels (monitor MODA falls after epoch 15 with and without AABL+PL);
     # the original AABL+PL setting (MVDeTr) trains 10 epochs. Both arms use it, fixed before seeing their results.
-    ('mvdet_drop60_e10', ['--arch', 'mvdet-lite', '--drop-ratio', '60', '--epochs', '10'], None),
-    ('mvdet_drop60_aabl_pl_e10', ['--arch', 'mvdet-lite', *DROP_PL, '--epochs', '10'], None),
+    *[(f'{arch}_{variant}_e10', ['--arch', f'{arch}-lite', *extra, '--epochs', '10',
+                                 *(['--thresh', '0.6'] if arch == 'mvdetr' and 'drop60_' in variant else [])], None)
+      for arch in ('mvdetr', 'mvdet') for variant, extra in (
+          ('full', []),
+          ('drop60', ['--drop-ratio', '60']),
+          ('drop60_aabl_pl', DROP_PL),
+          ('drop60_aabl', ['--drop-ratio', '60', '--aabl']),
+          ('drop60_pl', ['--drop-ratio', '60', '--pseudo-cache', '{pseudo}']))],
 ]
 WAVETRACK_ONLY = {name for name, _, _ in PLAN if '_s4test' in name or name.endswith('_e10')}
 DEMO_NAMES = {
@@ -75,9 +84,9 @@ DEMO_NAMES = {
     'mvdet_s4test_drop60': 'mvdet_wave_s4test_drop60.pt',
     'mvdetr_s4test_drop60_aabl_pl': 'mvdetr_wave_s4test_drop60_aabl_pl.pt',
     'mvdet_s4test_drop60_aabl_pl': 'mvdet_wave_s4test_drop60_aabl_pl.pt',
-    'mvdet_drop60_e10': 'mvdet_wave_drop60_e10.pt',
-    'mvdet_drop60_aabl_pl_e10': 'mvdet_wave_drop60_aabl_pl_e10.pt',
 }
+DEMO_NAMES.update({name: f'{name.split("_", 1)[0]}_wave_{name.split("_", 1)[1]}.pt'
+                   for name, _, _ in PLAN if name.endswith('_e10')})
 
 # BEVNet's per-dataset settings (D:/demo_org train_bev.py, as stored in its wavetrack/wildtrack/multiviewx
 # checkpoints), placed before each run's own arguments so a run's --train-ratio 1.0 still wins.

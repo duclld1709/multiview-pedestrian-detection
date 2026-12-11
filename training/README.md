@@ -87,15 +87,18 @@ Kết quả từng run: `runs/wavetrack/<run>.log`, `.run.json` (lịch sử los
 
 ## Kaggle
 
-`training/train_wavetrack_lite.ipynb` (tinh gọn cho demo AABL + PL) clone branch `lite-trainer` và train 2 run
-MVDet-Lite trên WaveTrack, bỏ 60% nhãn, **10 epoch** (lịch AABL + PL gốc của MVDeTr), còn lại là công thức BEVNet,
-split 80/20:
+`training/train_wavetrack_lite.ipynb` (thực nghiệm AABL + PL) clone branch `lite-trainer` và train 10 run trên
+WaveTrack, **10 epoch** (lịch AABL + PL gốc của MVDeTr), còn lại là công thức BEVNet, split 80/20. Với mỗi kiến trúc
+`<arch>` = `mvdet` / `mvdetr` (đều Lite):
 
 | Run | Thiết lập | Checkpoint |
 |---|---|---|
-| `mvdet_drop60_e10` | loss gốc | `mvdet_wave_drop60_e10.pt` |
-| `mvdet_drop60_aabl_pl_e10` | + AABL + PL | `mvdet_wave_drop60_aabl_pl_e10.pt` |
+| `<arch>_full_e10` | nhãn đầy đủ (trần) | `<arch>_wave_full_e10.pt` |
+| `<arch>_drop60_e10` | bỏ 60% nhãn, loss gốc (sàn) | `<arch>_wave_drop60_e10.pt` |
+| `<arch>_drop60_aabl_pl_e10` | + AABL + PL | `<arch>_wave_drop60_aabl_pl_e10.pt` |
+| `<arch>_drop60_aabl_e10`, `<arch>_drop60_pl_e10` | chỉ AABL / chỉ PL | `<arch>_wave_drop60_aabl_e10.pt`, `..._pl_e10.pt` |
 
-Add dataset WaveTrack vào *Input*, **GPU T4 ×2** + **Internet On**, *Save & Run All* (~25 phút). Các run khác của
-thực nghiệm vẫn chạy được ở local bằng `python -m training.run_plan [--only ...]`
-(`--preset wildtrack|multiviewx` cho hai benchmark). Code thay đổi thì commit + push branch rồi chạy lại notebook.
+MVDeTr-Lite có AABL hoặc PL giải mã ở ngưỡng 0.6 (như MVDeTr gốc), còn lại 0.4. Add dataset WaveTrack vào *Input*,
+**GPU T4 ×2** + **Internet On**, *Save & Run All* (~2 giờ). Các run khác vẫn chạy được ở local bằng
+`python -m training.run_plan [--only ...]` (`--preset wildtrack|multiviewx` cho hai benchmark). Code thay đổi thì
+commit + push branch rồi chạy lại notebook.
