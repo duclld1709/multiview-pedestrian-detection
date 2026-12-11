@@ -87,7 +87,7 @@ Kết quả từng run: `runs/wavetrack/<run>.log`, `.run.json` (lịch sử los
 
 ## Kaggle
 
-`training/train_wavetrack_lite.ipynb` clone repo này, checkout branch `train-lite` rồi train bằng đúng code trong repo.
+`training/train_wavetrack_lite.ipynb` clone repo này, checkout branch `lite-trainer` rồi train bằng đúng code trong repo.
 Add dataset WaveTrack vào *Input* (tự tìm trong `/kaggle/input`, hoặc điền `DATASET`), chọn **GPU T4 ×2** +
 **Internet On**, rồi *Save & Run All*. Mỗi GPU train một run; pseudo label dùng file có sẵn trong repo
 (`training/pseudo_cache/`), giống hệt bản local. Output gồm `runs/wavetrack/`, `checkpoints/` và

@@ -68,7 +68,11 @@ class Camera:
     def undistort(self, uv):
         uv = np.asarray(uv, dtype=np.float64).reshape(-1, 1, 2)
         crit = (cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS, 40, 1e-6)
-        return cv2.undistortPoints(uv, self.K, self.dist, R=None, P=self.K, criteria=crit).reshape(-1, 2)
+        if hasattr(cv2, 'undistortPointsIter'):  # OpenCV 4.x: criteria is only accepted by the Iter variant
+            out = cv2.undistortPointsIter(uv, self.K, self.dist, np.eye(3), self.K, crit)
+        else:  # OpenCV 5: undistortPoints takes criteria
+            out = cv2.undistortPoints(uv, self.K, self.dist, R=None, P=self.K, criteria=crit)
+        return out.reshape(-1, 2)
 
     def image_to_ground(self, uv):
         """Distorted pixel(s) (N,2) -> ground points (N,2) in metres; NaN if ray misses the floor."""
