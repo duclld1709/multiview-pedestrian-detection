@@ -17,11 +17,15 @@ def load_people(rec):
 
 
 def ground_points(people, roi):
-    """Metric (X, Y) of each person, from positionID on the calibration ROI grid."""
+    """Metric (X, Y) of each person: an explicit metric position when the label has one (WaveTrackNew's
+    reviewed labels store `position_m` with positionID None), otherwise positionID on the ROI grid."""
     points = []
     for person in people:
-        if 'ground_m' in person:
-            points.append(tuple(person['ground_m']))
+        metric = person.get('position_m', person.get('ground_m'))
+        if metric is not None:
+            if len(metric) != 2 or not np.all(np.isfinite(np.asarray(metric, dtype=float))):
+                raise ValueError(f'invalid position_m {metric}')
+            points.append((float(metric[0]), float(metric[1])))
             continue
         position = person.get('positionID')
         rows, cols = roi.shape
