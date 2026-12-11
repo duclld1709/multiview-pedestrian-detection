@@ -4,7 +4,29 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from calib import load_calibration
+from calib import Roi, load_calibration
+
+
+BENCHMARK_GRIDS = {  # positionID grids of the native releases (2.5 cm nodes): rows, cols
+    'wildtrack': (1440, 480),
+    'multiviewx': (640, 1000),
+}
+
+
+def benchmark_calibration(session):
+    """Wildtrack / MultiviewX native calibration (XML), read exactly as the demo reads it; the ROI keeps the
+    positionID node grid so labels map to x0 + col * 2.5 cm, y0 + row * 2.5 cm."""
+    from realtime_demo.datasets import benchmark_calibration as demo_calibration
+
+    key = session.name.casefold()
+    if key not in BENCHMARK_GRIDS:
+        raise ValueError(f'{session}: no calibrations/calibration.json and not a Wildtrack/MultiviewX folder')
+    cams, roi = demo_calibration(key, session)[:2]
+    # Pinhole model on the released images, as BEVNet (demo_org) and MVDet train both benchmarks: MultiviewX
+    # ships distortion terms (~1e-6, except Camera4: GT feet move ~20 px at 1920 wide) that they ignore.
+    for cam in cams:
+        cam.dist = np.zeros_like(cam.dist)
+    return cams, Roi(roi.x0, roi.y0, roi.x1, roi.y1, roi.cell, BENCHMARK_GRIDS[key], True), (roi.cell, roi.cell)
 
 
 class ImageSubsetRecording:
@@ -12,14 +34,21 @@ class ImageSubsetRecording:
         self.session = Path(source)
         self.name = self.session.name
         self.calib_path = self.session / 'calibrations' / 'calibration.json'
-        self.cams, self.roi, self.pitch = load_calibration(self.calib_path)
+        if self.calib_path.is_file():
+            self.cams, self.roi, self.pitch = load_calibration(self.calib_path)
+        else:
+            self.cams, self.roi, self.pitch = benchmark_calibration(self.session)
         self.labels = self.session / 'annotations_positions'
         self.image_dirs = [self.session / 'Image_subsets' / f'C{int(c.name[3:])}' for c in self.cams]
+        # frame number -> file, whatever the zero padding (WaveTrack / Wildtrack 00000000.png, MultiviewX 0000.png)
+        self.image_files = [{int(p.stem): p for p in folder.iterdir()
+                             if p.stem.isdigit() and p.suffix.lower() in ('.png', '.jpg', '.jpeg')}
+                            if folder.is_dir() else {} for folder in self.image_dirs]
         if any(np.any(c.dist) for c in self.cams):
             raise ValueError('Image subsets require rectified calibration (zero distortion)')
 
     def image_path(self, k, frame):
-        return self.image_dirs[k] / f'{frame:08d}.png'
+        return self.image_files[k].get(frame, self.image_dirs[k] / f'{frame:08d}.png')
 
     def __repr__(self):
         return f'image subset {self.name}: {len(self.cams)} cameras, labels {self.labels}'

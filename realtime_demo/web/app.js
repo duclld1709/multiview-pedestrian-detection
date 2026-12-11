@@ -102,6 +102,30 @@ function makeCards() {
   drawBev([]);
 }
 
+function checkpointLabel(name) {
+  const wave = /^(bevnet|mvdet|mvdetr)_wave_(s4test|full|80-20|drop60|drop60_aabl_pl)\.pt$/.exec(name);
+  if (wave) {
+    const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[wave[1]];
+    const detail = {
+      s4test: 'S4 test', full: 'all frames', '80-20': '80/20',
+      drop60: '80/20 · drop 60%', drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
+    }[wave[2]];
+    return `${model} · WaveTrack · ${detail}`;
+  }
+  const match = /^(?:(bevnet|mvdet|mvdetr)_)?(wavetrack|wildtrack|multiviewx)_lite(?:_(split80|drop60|drop60_aabl_pl))?\.pt$/.exec(name);
+  if (!match) return name;
+  const [, arch, dataset, variant] = match;
+  const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[arch || 'bevnet'];
+  const data = {wavetrack: 'WaveTrack', wildtrack: 'Wildtrack', multiviewx: 'MultiviewX'}[dataset];
+  const detail = {
+    split80: '80/20',
+    drop60: '80/20 · drop 60%',
+    drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
+  }[variant] || (dataset === 'wavetrack'
+    ? (arch === 'mvdet' || arch === 'mvdetr' ? 'all frames' : !arch ? 'S4 test' : '') : '');
+  return [model, data, detail].filter(Boolean).join(' · ');
+}
+
 async function syncScene() {
   if (sceneRevision === state.scene_revision) return;
   const value = await api('scene');
@@ -116,7 +140,11 @@ async function syncScene() {
   $('cameras').replaceChildren();
   $('bev').getContext('2d').clearRect(0, 0, $('bev').width, $('bev').height);
   document.querySelector('.workspace').dataset.dataset = state.dataset || '';
-  if (state.dataset) $('model').replaceChildren(...value.checkpoints.map(name => new Option(name, name)));
+  if (state.dataset) $('model').replaceChildren(...value.checkpoints.map(name => {
+    const option = new Option(checkpointLabel(name), name);
+    option.title = name;
+    return option;
+  }));
   else $('model').replaceChildren();
   $('model').value = state.checkpoint || value.default_checkpoint || '';
   mapKey = mapImage = renderedGeneration = undefined;

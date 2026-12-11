@@ -15,7 +15,7 @@ from calib import Camera, Roi, load_calibration
 
 
 CHECKPOINTS = {
-    'wavetrack': 'wavetrack_lite.pt',
+    'wavetrack': 'bevnet_wave_s4test.pt',
     'wildtrack': 'wildtrack_lite.pt',
     'multiviewx': 'multiviewx_lite.pt',
 }
@@ -25,9 +25,10 @@ LABELS = {'wavetrack': 'WaveTrack', 'wildtrack': 'Wildtrack', 'multiviewx': 'Mul
 def checkpoint_dataset(name):
     """Recognize native and lite checkpoint names without loading their tensors.
 
-    Besides the canonical names, `<arch>_<dataset>_lite[_<variant>].pt` with arch bevnet, mvdet or
-    mvdetr (e.g. mvdetr_wavetrack_lite.pt, mvdet_wavetrack_lite_drop60.pt) belongs to that dataset.
+    WaveTrack experiment files use `<arch>_wave_<variant>.pt`; legacy lite names still work.
     """
+    if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(s4test(_retrain|_drop60(_aabl_pl)?)?|full|80-20|drop60(_aabl_pl)?(_e10)?)\.pt', name):
+        return 'wavetrack'
     for key, canonical in CHECKPOINTS.items():
         if name in (canonical, f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
             return key

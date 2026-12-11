@@ -2,7 +2,7 @@
 
 Thư mục này train lại MVDet và MVDeTr trên WaveTrack bằng pipeline của BEVNet (`D:\demo_org`,
 `train_bev.py`), để ra hai checkpoint dùng thẳng trong realtime demo:
-`checkpoints/mvdet_wavetrack_lite.pt` và `checkpoints/mvdetr_wavetrack_lite.pt`.
+`checkpoints/mvdet_wave_full.pt` và `checkpoints/mvdetr_wave_full.pt`.
 
 ## Kiến trúc
 
@@ -76,7 +76,7 @@ C:\Users\ADMIN\miniconda3\envs\vts\python.exe training\generate_pseudo_cache.py 
 # một run lẻ
 & $PY -m training.train_lite --arch mvdetr-lite --out runs\wavetrack\mvdetr_full.pt
 # tốc độ inference của checkpoint đã train
-& $PY -m training.benchmark_speed --ckpt checkpoints\wavetrack_lite.pt checkpoints\mvdet_wavetrack_lite.pt checkpoints\mvdetr_wavetrack_lite.pt
+& $PY -m training.benchmark_speed --ckpt checkpoints\bevnet_wave_s4test.pt checkpoints\mvdet_wave_full.pt checkpoints\mvdetr_wave_full.pt
 ```
 
 Thiết lập cho laptop (RTX 4050 6 GB, 31 GB RAM): batch 2, AMP, activation checkpointing cho shadow
@@ -87,9 +87,15 @@ Kết quả từng run: `runs/wavetrack/<run>.log`, `.run.json` (lịch sử los
 
 ## Kaggle
 
-`training/train_wavetrack_lite.ipynb` clone repo này, checkout branch `lite-trainer` rồi train bằng đúng code trong repo.
-Add dataset WaveTrack vào *Input* (tự tìm trong `/kaggle/input`, hoặc điền `DATASET`), chọn **GPU T4 ×2** +
-**Internet On**, rồi *Save & Run All*. Mỗi GPU train một run; pseudo label dùng file có sẵn trong repo
-(`training/pseudo_cache/`), giống hệt bản local. Output gồm `runs/wavetrack/`, `checkpoints/` và
-`wavetrack_lite_runs.zip`. Hết 12 giờ thì add Output cũ làm Input và chạy lại; run đã xong được bỏ qua.
-Code thay đổi thì commit + push branch rồi chạy lại notebook.
+`training/train_wavetrack_lite.ipynb` (tinh gọn cho demo AABL + PL) clone branch `lite-trainer` và train 2 run
+MVDet-Lite trên WaveTrack, bỏ 60% nhãn, **10 epoch** (lịch AABL + PL gốc của MVDeTr), còn lại là công thức BEVNet,
+split 80/20:
+
+| Run | Thiết lập | Checkpoint |
+|---|---|---|
+| `mvdet_drop60_e10` | loss gốc | `mvdet_wave_drop60_e10.pt` |
+| `mvdet_drop60_aabl_pl_e10` | + AABL + PL | `mvdet_wave_drop60_aabl_pl_e10.pt` |
+
+Add dataset WaveTrack vào *Input*, **GPU T4 ×2** + **Internet On**, *Save & Run All* (~25 phút). Các run khác của
+thực nghiệm vẫn chạy được ở local bằng `python -m training.run_plan [--only ...]`
+(`--preset wildtrack|multiviewx` cho hai benchmark). Code thay đổi thì commit + push branch rồi chạy lại notebook.

@@ -10,15 +10,15 @@ class CheckpointSelectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp) / 'checkpoints'
             folder.mkdir()
-            for name in ('wavetrack_lite.pt', 'wildtrack_lite.pt'):
+            for name in ('bevnet_wave_s4test.pt', 'wildtrack_lite.pt'):
                 (folder / name).touch()
-            self.assertEqual(default_checkpoint(temp, 'wavetrack'), 'wavetrack_lite.pt')
+            self.assertEqual(default_checkpoint(temp, 'wavetrack'), 'bevnet_wave_s4test.pt')
             self.assertEqual(default_checkpoint(temp, 'wildtrack'), 'wildtrack_lite.pt')
-            self.assertEqual(default_checkpoint(temp, 'multiviewx'), 'wavetrack_lite.pt')
+            self.assertEqual(default_checkpoint(temp, 'multiviewx'), 'bevnet_wave_s4test.pt')
             self.assertEqual(checkpoint_dataset('wildtrack_lite.pt'), 'wildtrack')
-            self.assertEqual(checkpoint_dataset('wavetrack_lite.pt'), 'wavetrack')
+            self.assertEqual(checkpoint_dataset('bevnet_wave_s4test.pt'), 'wavetrack')
             (folder / 'bevnet_wildtrack.pt').touch()
-            self.assertEqual(default_checkpoint(temp, 'wildtrack'), 'bevnet_wildtrack.pt')
+            self.assertEqual(default_checkpoint(temp, 'wildtrack'), 'wildtrack_lite.pt')
 
     def test_missing_checkpoint_has_actionable_error(self):
         with tempfile.TemporaryDirectory() as temp:

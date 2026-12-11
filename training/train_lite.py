@@ -68,6 +68,9 @@ def parse_args():
     ap.add_argument('--arch', choices=list(NATIVE), required=True)
     ap.add_argument('--out', required=True, help='checkpoint path; .log / .run.json / .split.json beside it')
     ap.add_argument('--train-ratio', type=float, default=0.8, help='chronological train fraction; 1.0 = no test')
+    ap.add_argument('--test-frames', type=int, default=None,
+                    help='last N labelled frames test, all earlier ones train (train_bev --test-frames); '
+                         'overrides --train-ratio')
     ap.add_argument('--epochs', type=int, default=40)
     ap.add_argument('--bs', type=int, default=2)
     ap.add_argument('--lr', type=float, default=3e-4)
@@ -153,7 +156,12 @@ def build_data(args, rec, size, grid, device, native):
     frames = sorted(f for f in people if all(rec.image_path(k, f).is_file() for k in range(len(rec.cams))))
     if args.max_frames:
         frames = frames[:args.max_frames]
-    train, test = chronological_split(frames, args.train_ratio)
+    if args.test_frames:
+        if not 0 < args.test_frames < len(frames):
+            raise ValueError(f'--test-frames {args.test_frames} needs 1..{len(frames) - 1} of {len(frames)} frames')
+        train, test = frames[:-args.test_frames], frames[-args.test_frames:]
+    else:
+        train, test = chronological_split(frames, args.train_ratio)
     log.info(f'labelled frames {len(frames)} [{frames[0]}..{frames[-1]}] -> train {len(train)} '
              f'[{train[0]}..{train[-1]}], test {len(test)}' + (f' [{test[0]}..{test[-1]}]' if test else ''))
     # Missing annotations are simulated on train frames only; test labels stay complete.
@@ -245,7 +253,8 @@ def main():
              f'Y [{grid.y0:.2f}, {grid.y1:.2f}) | device {torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"}')
     tr, te, split = build_data(args, rec, size, grid, device, native)
     out.with_suffix('.split.json').write_text(json.dumps(dict(
-        method=f'chronological first floor({args.train_ratio} * n) labelled frames train, rest test',
+        method=(f'chronological, last {args.test_frames} labelled frames test, rest train' if args.test_frames else
+                f'chronological first floor({args.train_ratio} * n) labelled frames train, rest test'),
         drop=dict(ratio=args.drop_ratio, seed=args.drop_seed, mode='instance', frames='train only'), **split),
         indent=1), encoding='utf-8')
     grids = camera_grids(rec.cams, grid).to(device)
@@ -354,7 +363,7 @@ def main():
                 'aux_view': args.aux_view, 'aux_kind': model.aux_kind, 'aux_weight': args.aux_weight,
                 'epoch': args.epochs, 'metrics': final, 'cams': [c.name for c in rec.cams],
                 'recordings': [f'{rec.name}/{rec.name}'], 'training_images': ['rectified_subset'],
-                'split': dict(train_ratio=args.train_ratio, train=len(split['train']), test=len(split['test'])),
+                'split': dict(train_ratio=args.train_ratio, test_frames=args.test_frames, train=len(split['train']), test=len(split['test'])),
                 'config': vars(args)}, out)
     run = dict(architecture=args.arch, model_config=model_config, params_m=n_params / 1e6, native=native,
                gpu=torch.cuda.get_device_name(0) if device.type == 'cuda' else None, img_size=size,

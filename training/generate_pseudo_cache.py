@@ -28,7 +28,7 @@ def main():
     root = Path(args.data_root)
     cameras = sorted((root / 'Image_subsets').glob('C*'), key=lambda p: int(p.name[1:]))
     items = [(int(path.stem), int(cam.name[1:]) - 1, path)
-             for cam in cameras for path in sorted(cam.glob('*.png')) if path.stem.isdigit()]
+             for cam in cameras for path in sorted(cam.iterdir()) if path.stem.isdigit() and path.suffix.lower() in ('.png', '.jpg', '.jpeg')]
     model = YOLO(args.weights)
     detections = {}
     for start in range(0, len(items), args.batch):

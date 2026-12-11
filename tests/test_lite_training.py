@@ -117,8 +117,8 @@ class LossTests(unittest.TestCase):
 
 class CheckpointNameTests(unittest.TestCase):
     def test_lite_names_belong_to_their_dataset(self):
-        self.assertEqual(checkpoint_dataset('mvdetr_wavetrack_lite.pt'), 'wavetrack')
-        self.assertEqual(checkpoint_dataset('mvdet_wavetrack_lite_drop60_aabl_pl.pt'), 'wavetrack')
+        self.assertEqual(checkpoint_dataset('mvdetr_wave_full.pt'), 'wavetrack')
+        self.assertEqual(checkpoint_dataset('mvdet_wave_drop60_aabl_pl.pt'), 'wavetrack')
         self.assertIsNone(checkpoint_dataset('mvdetr_lite.pt'))
 
 

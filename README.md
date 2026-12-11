@@ -120,7 +120,7 @@ Chỉ cần có một trong ba bộ. Với Wildtrack và MultiviewX, dùng **Dir
 | Wildtrack | `bevnet_wildtrack.pt` |
 | MultiviewX | `bevnet_multiviewx.pt` |
 
-Demo cũng tự nhận checkpoint `wavetrack_lite.pt`, `wildtrack_lite.pt`, `multiviewx_lite.pt` (hoặc `bevnet_<dataset>_lite.pt`). Khi đổi dataset, ưu tiên checkpoint riêng của bộ đó; nếu chưa có thì dùng checkpoint WaveTrack đang có và chiếu theo calibration của dataset được chọn.
+Demo cũng tự nhận checkpoint `bevnet_wave_s4test.pt`, `wildtrack_lite.pt`, `multiviewx_lite.pt` (hoặc `bevnet_<dataset>_lite.pt`). Khi đổi dataset, ưu tiên checkpoint riêng của bộ đó; nếu chưa có thì dùng checkpoint WaveTrack đang có và chiếu theo calibration của dataset được chọn.
 
 Khi một bộ chưa có trọng số riêng, demo dùng trọng số WaveTrack và chiếu theo calibration của bộ đang xem. Kết quả suy luận chéo phụ thuộc mức độ khác biệt giữa hai bộ. Khi có checkpoint BEVNet riêng, đặt đúng tên trong `checkpoints/` rồi quét lại hoặc khởi động lại. Các checkpoint BEVNet cũ vẫn đọc được từ **Settings → Checkpoint**, kể cả các checkpoint đã huấn luyện thêm nhánh phụ. Demo chỉ chạy đầu ra BEV. Checkpoint concat đời cũ dùng số camera cố định theo trọng số.
 
