@@ -44,3 +44,6 @@ Thumbs.db
 Desktop.ini
 *.swp
 *.swo
+
+# Training runs (checkpoints, logs)
+/runs/

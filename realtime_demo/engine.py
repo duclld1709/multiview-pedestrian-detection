@@ -154,8 +154,7 @@ class Engine:
             self.worker.start()
 
     def checkpoints(self):
-        files = [p.name for p in sorted((self.root / 'checkpoints').glob('*.pt'))
-                 if p.is_file() and not p.name.startswith('mvdetr')]
+        files = [p.name for p in sorted((self.root / 'checkpoints').glob('*.pt')) if p.is_file()]
         preferred = (self.default_checkpoint, CHECKPOINTS['wavetrack'])
         return [name for name in dict.fromkeys((*preferred, *files)) if name in files]
 

@@ -23,9 +23,15 @@ LABELS = {'wavetrack': 'WaveTrack', 'wildtrack': 'Wildtrack', 'multiviewx': 'Mul
 
 
 def checkpoint_dataset(name):
-    """Recognize native and lite checkpoint names without loading their tensors."""
+    """Recognize native and lite checkpoint names without loading their tensors.
+
+    Besides the canonical names, `<arch>_<dataset>_lite[_<variant>].pt` with arch bevnet, mvdet or
+    mvdetr (e.g. mvdetr_wavetrack_lite.pt, mvdet_wavetrack_lite_drop60.pt) belongs to that dataset.
+    """
     for key, canonical in CHECKPOINTS.items():
         if name in (canonical, f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
+            return key
+        if re.fullmatch(rf'(bevnet|mvdet|mvdetr)_{key}_lite(_[A-Za-z0-9.-]+)*\.pt', name):
             return key
     return None
 
