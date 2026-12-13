@@ -57,6 +57,181 @@ def drop_instances(people, ratio, frame, seed=1):
             [p for i, p in enumerate(people) if i in dropped])
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Robustness protocols (report Sections V.2.2.2 and V.2.2.3)
+# ---------------------------------------------------------------------------------------------------------
+# random      drop_instances above (main protocol; the seed includes the ratio, so 45 % and 60 % drop
+#             unrelated people)
+# nested      one permutation per (seed, frame), independent of the ratio: the people dropped at 45 % are
+#             a subset of those dropped at 60 %, so a difference between ratios measures HOW MANY labels are
+#             missing, not WHICH ones
+# few_views / occluded / small_bbox   non-random: a priority set of hard people is dropped first (hardest
+#             first), the quota is topped up at random when the set is smaller than it
+# group       1 m proximity groups (single linkage) dropped whole, in random order
+DROP_MODES = ('random', 'nested', 'group', 'few_views', 'occluded', 'small_bbox')
+# feature, and which end of it is hard. WILDTRACK's frozen criteria (o >= 0.25, h_max <= 417 px, <= 4 of 7
+# views) are its TRAIN-SPLIT MEDIANS; the same rule is re-measured on the dataset at hand (mnar_thresholds).
+MNAR = {
+    'few_views': dict(feature='n_views', harder='low'),
+    'occluded': dict(feature='occ_ioa', harder='high'),
+    'small_bbox': dict(feature='max_bbox_h', harder='low'),
+}
+GROUP_LINK_M = 1.0
+
+
+def quota(n, ratio):
+    return max(0, min(int(round(n * ratio)), n))
+
+
+def _split(people, hidden):
+    return [p for i, p in enumerate(people) if i not in hidden], [p for i, p in enumerate(people) if i in hidden]
+
+
+def drop_nested(people, ratio, frame, seed=1):
+    order = np.random.default_rng(np.random.SeedSequence([seed, frame])).permutation(len(people))
+    return _split(people, set(order[:quota(len(people), ratio)].tolist()))
+
+
+def visible_boxes(person, cameras):
+    """{camera index: [xmin, ymin, xmax, ymax]} of the views where the person is annotated."""
+    boxes = {}
+    for view in person.get('views', []):
+        k = cameras.get((view.get('camera') or f"Cam{int(view['viewNum']) + 1}").lower())
+        box = [float(view[key]) for key in ('xmin', 'ymin', 'xmax', 'ymax')]
+        if k is not None and not all(v == -1 for v in box):
+            boxes[k] = box
+    return boxes
+
+
+def person_features(people, points, cams):
+    """Per-person difficulty of report V.2.2.3, from the complete labels of one frame.
+
+    n_views     cameras in which the person is annotated
+    occ_ioa     per visible view, the largest fraction of the person's box covered by the box of someone
+                CLOSER to that camera (a person behind hides nothing); mean over the visible views
+    max_bbox_h  largest box height over the visible views (small even in the most favourable view)
+    """
+    cameras = {c.name.lower(): k for k, c in enumerate(cams)}
+    boxes = [visible_boxes(p, cameras) for p in people]
+    feet = np.column_stack([np.asarray(points, float).reshape(-1, 2), np.zeros(len(points))])
+    dist = np.linalg.norm(feet[:, None] - np.array([c.center for c in cams])[None], axis=2)  # (n, cams)
+    features = []
+    for i, own in enumerate(boxes):
+        occlusion = []
+        for k, (x0, y0, x1, y1) in own.items():
+            area = (x1 - x0) * (y1 - y0)
+            if area <= 0:
+                continue
+            worst = 0.0
+            for j, other in enumerate(boxes):
+                if j == i or k not in other or dist[j, k] >= dist[i, k]:
+                    continue
+                u0, v0, u1, v1 = other[k]
+                worst = max(worst, max(0., min(x1, u1) - max(x0, u0)) * max(0., min(y1, v1) - max(y0, v0)) / area)
+            occlusion.append(min(worst, 1.0))
+        features.append(dict(n_views=len(own), occ_ioa=float(np.mean(occlusion)) if occlusion else 1.0,
+                             max_bbox_h=max((b[3] - b[1] for b in own.values()), default=0.0)))
+    return features
+
+
+def mnar_thresholds(features_by_frame):
+    values = lambda key: [f[key] for frame in features_by_frame for f in frame]  # noqa: E731
+    return {spec['feature']: float(np.median(values(spec['feature']))) for spec in MNAR.values()}
+
+
+def drop_mnar(people, features, ratio, frame, seed, pattern, threshold):
+    """Two tiers: the priority set (feature at or beyond the threshold) hardest first, then a random top-up.
+    Returns kept, hidden and how many of the hidden came from the priority set."""
+    n, k = len(people), quota(len(people), ratio)
+    spec = MNAR[pattern]
+    values = np.array([f[spec['feature']] for f in features], float)
+    low = spec['harder'] == 'low'
+    priority = values <= threshold if low else values >= threshold
+    rng = np.random.default_rng(np.random.SeedSequence([seed, frame, int(round(ratio * 1000))]))
+    order = np.lexsort((rng.permutation(n), values if low else -values))  # hardest first, random tie-break
+    hidden = [int(i) for i in order if priority[i]][:k]
+    rest = [i for i in range(n) if not priority[i]]
+    n_priority = len(hidden)
+    if k > n_priority:
+        hidden += rng.choice(rest, size=k - n_priority, replace=False).tolist()
+    return (*_split(people, set(hidden)), n_priority)
+
+
+def proximity_groups(points, link_m=GROUP_LINK_M):
+    """Connected components of 'at most link_m apart' on the ground plane (single linkage)."""
+    xy = np.asarray(points, float).reshape(-1, 2)
+    parent = list(range(len(xy)))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(xy)):
+        for j in range(i + 1, len(xy)):
+            if np.hypot(*(xy[i] - xy[j])) <= link_m:
+                parent[root(i)] = root(j)
+    groups = {}
+    for i in range(len(xy)):
+        groups.setdefault(root(i), []).append(i)
+    return list(groups.values())
+
+
+def fill_group_quota(groups, k):
+    """Indices to hide: whole groups taken in the given (random) order until exactly k people are hidden.
+
+    groups  list of index lists, already shuffled; sizes sum to n >= k
+    returns (hidden indices, number of groups that had to be split to hit k exactly)
+    """
+    # TODO(human)
+    raise NotImplementedError
+
+
+def drop_groups(people, points, ratio, frame, seed=1):
+    groups = proximity_groups(points)
+    order = np.random.default_rng(np.random.SeedSequence([seed, frame, int(round(ratio * 1000))])).permutation(len(groups))
+    hidden, n_split = fill_group_quota([groups[i] for i in order], quota(len(people), ratio))
+    return (*_split(people, set(hidden)), n_split)
+
+
+def exclude_frames(frames, percent, seed=2026):
+    """Per-frame removal (report V.2.2.2): percent % of the train frames, drawn once with a fixed seed, are
+    excluded from training entirely (no labels, no pseudo labels). Returns (kept frames, excluded frames)."""
+    n_out = int(round(len(frames) * percent / 100))
+    out = set(np.random.default_rng(seed).choice(len(frames), size=n_out, replace=False).tolist()) if n_out else set()
+    return [f for i, f in enumerate(frames) if i not in out], [f for i, f in enumerate(frames) if i in out]
+
+
+def simulate_missing(people, frames, ratio, mode, seed, roi, cams):
+    """{frame: kept people} for the train frames, and stats for the log / split.json."""
+    if mode not in DROP_MODES:
+        raise ValueError(f'unknown drop mode {mode}')
+    kept, stats = {}, dict(mode=mode, total=0, hidden=0)
+    points = {f: ground_points(people[f], roi) for f in frames} if mode != 'random' else {}
+    if mode in MNAR:
+        features = {f: person_features(people[f], points[f], cams) for f in frames}
+        stats['thresholds'] = thresholds = mnar_thresholds(features.values())
+        stats['from_priority_set'] = 0
+    if mode == 'group':
+        stats['groups_split'] = 0
+    for f in frames:
+        if mode == 'random':
+            kept[f], hidden = drop_instances(people[f], ratio, f, seed)
+        elif mode == 'nested':
+            kept[f], hidden = drop_nested(people[f], ratio, f, seed)
+        elif mode == 'group':
+            kept[f], hidden, n_split = drop_groups(people[f], points[f], ratio, f, seed)
+            stats['groups_split'] += n_split
+        else:
+            feature = MNAR[mode]['feature']
+            kept[f], hidden, n_priority = drop_mnar(people[f], features[f], ratio, f, seed, mode, thresholds[feature])
+            stats['from_priority_set'] += n_priority
+        stats['total'] += len(people[f])
+        stats['hidden'] += len(hidden)
+    return kept, stats
+
+
 def view_annotations(rec, people_by_frame, frames, kind):
     """Per-view supervision tensors (F, N, 2, P, 2), normalised image coords, NaN padded.
 

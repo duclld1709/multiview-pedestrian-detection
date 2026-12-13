@@ -22,8 +22,12 @@ def main():
         name = path.name[:-len('.run.json')]
         cfg = run['config']
         test = run.get('final_test')
-        setting = ('full' if cfg['drop_ratio'] == 0 else f'drop{cfg["drop_ratio"]}') + \
-                  (' +AABL' if cfg['aabl'] else '') + (' +PL' if cfg['pseudo_cache'] else '')
+        mode = cfg.get('drop_mode', 'random')
+        setting = ('full' if cfg['drop_ratio'] == 0 else f'drop{cfg["drop_ratio"]}' +
+                   ('' if mode == 'random' else f' {mode}') + (f' s{cfg["drop_seed"]}' if cfg['drop_seed'] != 1 else ''))
+        if cfg.get('exclude_frames'):
+            setting = f'-{cfg["exclude_frames"]}% frames, {setting}'
+        setting += (' +AABL' if cfg['aabl'] else '') + (' +PL' if cfg['pseudo_cache'] else '')
         s = speed.get(f'{name}.pt') or {}
         rows.append([name, run['architecture'], setting, f'{run["train_frames"]}/{run["test_frames"]}',
                      f'{run["params_m"]:.2f}',

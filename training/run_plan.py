@@ -15,6 +15,12 @@ Stage 5, WaveTrack only, 80/20, the original AABL schedule (MVDeTr: 10 epochs) f
     {mvdet,mvdetr}_drop60_e10            60 % of train people removed (lower bound)
     {mvdet,mvdetr}_drop60_aabl_pl_e10    + AABL + PL;  _drop60_aabl_e10 / _drop60_pl_e10: each part alone
     (mvdetr runs with AABL or PL decode at 0.6 as in the original MVDeTr)
+Stage 6 (ROBUST, run only when named with --only), WaveTrack, 80/20, 10 epochs, original loss and AABL + PL:
+    {arch}_nested{20,45,60}_s{1,2,3}[_aabl_pl]_e10   nested random removal (45 % subset of 60 %), drop seed s,
+                                                     training seed s - 1: mean +- std over 3 seeds
+    {arch}_{group,few_views,occluded,small_bbox}60[_aabl_pl]_e10   non-random removal at 60 % (report V.2.2.3);
+                                                     random control: {arch}_nested60_s1[_aabl_pl]_e10
+    {arch}_frame20_nested{20,60}[_aabl_pl]_e10        20 % of train frames excluded + nested removal (V.2.2.2)
 
     python -m training.run_plan                 # everything (WaveTrack)
     python -m training.run_plan --preset wildtrack --dataset <Wildtrack> --runs-dir runs/wildtrack --pseudo-cache <json>
@@ -66,7 +72,26 @@ PLAN = [
           ('drop60_aabl', ['--drop-ratio', '60', '--aabl']),
           ('drop60_pl', ['--drop-ratio', '60', '--pseudo-cache', '{pseudo}']))],
 ]
-WAVETRACK_ONLY = {name for name, _, _ in PLAN if '_s4test' in name or name.endswith('_e10')}
+
+
+def robust_runs(arch):
+    base = ['--arch', f'{arch}-lite', '--epochs', '10']
+    aabl_pl = ['--aabl', '--pseudo-cache', '{pseudo}', *(['--thresh', '0.6'] if arch == 'mvdetr' else [])]
+    runs = []
+    for objective, extra in (('', []), ('_aabl_pl', aabl_pl)):
+        runs += [(f'{arch}_nested{r}_s{s}{objective}_e10',
+                  [*base, '--drop-ratio', str(r), '--drop-mode', 'nested', '--drop-seed', str(s), '--seed', str(s - 1),
+                   *extra], None) for r in (20, 45, 60) for s in (1, 2, 3)]
+        runs += [(f'{arch}_{mode}60{objective}_e10', [*base, '--drop-ratio', '60', '--drop-mode', mode, *extra], None)
+                 for mode in ('group', 'few_views', 'occluded', 'small_bbox')]
+        runs += [(f'{arch}_frame20_nested{r}{objective}_e10',
+                  [*base, '--exclude-frames', '20', '--drop-ratio', str(r), '--drop-mode', 'nested', *extra], None)
+                 for r in (20, 60)]
+    return runs
+
+
+ROBUST = robust_runs('mvdet') + robust_runs('mvdetr')
+WAVETRACK_ONLY = {name for name, _, _ in PLAN + ROBUST if '_s4test' in name or name.endswith('_e10')}
 DEMO_NAMES = {
     'mvdetr_full': 'mvdetr_wave_80-20.pt',
     'mvdet_full': 'mvdet_wave_80-20.pt',
@@ -137,11 +162,11 @@ def main():
     runs.mkdir(parents=True, exist_ok=True)
     common = [*(['--dataset', args.dataset] if args.dataset else []),
               *(['--cache-dir', args.cache_dir] if args.cache_dir else [])]
-    unknown = set(args.only or []) - {name for name, _, _ in PLAN}
+    unknown = set(args.only or []) - {name for name, _, _ in PLAN + ROBUST}
     if unknown:
         raise SystemExit(f'Unknown plan entries: {sorted(unknown)}')
-    for name, run_args, gate_on in PLAN:
-        if args.only is not None and name not in args.only:
+    for name, run_args, gate_on in PLAN + ROBUST:
+        if (name not in args.only) if args.only is not None else (name, run_args, gate_on) in ROBUST:
             continue
         if name in WAVETRACK_ONLY and args.preset != 'wavetrack':
             continue

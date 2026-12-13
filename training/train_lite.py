@@ -16,7 +16,9 @@ Fairness: every architecture gets the same data and protocol; only what defines 
   per method              architecture, BEV loss (MVDet: Gaussian MSE; MVDeTr / BEVNet: CenterNet focal),
                           target width (method-native, in metres), auxiliary branch type.
   ablation                --drop-ratio 60 removes 60 % of the people of every TRAIN frame (same RNG as
-                          data_tools/simulate_dropped_annotations.py, seed 1), --aabl switches both BEV
+                          data_tools/simulate_dropped_annotations.py, seed 1; --drop-mode picks nested /
+                          non-random / group removal instead, --exclude-frames 20 also excludes 20 % of the
+                          train frames entirely), --aabl switches both BEV
                           and per-view heatmap losses to their BRL form, --pseudo-cache adds the YOLO
                           pseudo-label BEV loss (weight 0.1, conf >= 0.5) on train frames.
 
@@ -45,8 +47,9 @@ from multiview_detector.utils.metrics import moda_modp  # noqa: E402
 from multiview_detector.utils.projection import BevGrid, camera_grids  # noqa: E402
 from subset_data import ImageSubsetRecording  # noqa: E402
 from training.frame_cache import CachedImages, IndexedImages, prefetch_batches, subset_cache  # noqa: E402
-from training.labels import (bev_target, chronological_split, drop_instances, ground_points,  # noqa: E402
-                             load_people, load_pseudo_cache, pseudo_target, view_annotations)
+from training.labels import (DROP_MODES, bev_target, chronological_split, exclude_frames,  # noqa: E402
+                             ground_points, load_people, load_pseudo_cache, pseudo_target, simulate_missing,
+                             view_annotations)
 from training.losses import BEV_LOSSES, centernet_view_loss, head_foot_mse, pseudo_loss  # noqa: E402
 
 log = logging.getLogger('train_lite')
@@ -90,6 +93,11 @@ def parse_args():
     # ablation
     ap.add_argument('--drop-ratio', type=int, default=0, choices=[0, 20, 45, 60])
     ap.add_argument('--drop-seed', type=int, default=1)
+    ap.add_argument('--drop-mode', choices=DROP_MODES, default='random',
+                    help='which people are removed (training/labels.py; report Section V.2.2)')
+    ap.add_argument('--exclude-frames', type=int, default=0,
+                    help='per-frame removal: percent of TRAIN frames excluded from training entirely')
+    ap.add_argument('--exclude-seed', type=int, default=2026)
     ap.add_argument('--aabl', action='store_true', help='BRL (AABL) heatmap losses')
     ap.add_argument('--pseudo-cache', default=None, help='YOLO cache from training/generate_pseudo_cache.py')
     ap.add_argument('--pseudo-weight', type=float, default=0.1)
@@ -165,14 +173,22 @@ def build_data(args, rec, size, grid, device, native):
     log.info(f'labelled frames {len(frames)} [{frames[0]}..{frames[-1]}] -> train {len(train)} '
              f'[{train[0]}..{train[-1]}], test {len(test)}' + (f' [{test[0]}..{test[-1]}]' if test else ''))
     # Missing annotations are simulated on train frames only; test labels stay complete.
-    train_people, dropped = {}, 0
-    for f in train:
-        kept, hidden = drop_instances(people[f], args.drop_ratio / 100, f, args.drop_seed)
-        train_people[f] = kept
-        dropped += len(hidden)
-    total = sum(len(people[f]) for f in train)
+    excluded = []
+    if args.exclude_frames:
+        train, excluded = exclude_frames(train, args.exclude_frames, args.exclude_seed)
+        log.info(f'per-frame removal: {len(excluded)} train frames excluded entirely '
+                 f'({args.exclude_frames}%, seed {args.exclude_seed}), {len(train)} train frames left')
+    train_people, drop_stats = simulate_missing(people, train, args.drop_ratio / 100, args.drop_mode,
+                                                args.drop_seed, rec.roi, rec.cams)
+    total, dropped = drop_stats['total'], drop_stats['hidden']
+    detail = ''
+    if 'thresholds' in drop_stats:
+        detail = (f', priority-set thresholds (train medians) {drop_stats["thresholds"]}, '
+                  f'{drop_stats["from_priority_set"]}/{dropped} removed from the priority set')
+    if 'groups_split' in drop_stats:
+        detail = f', {drop_stats["groups_split"]} groups split to meet the quota'
     log.info(f'train annotations: {total - dropped}/{total} people kept '
-             f'(drop {args.drop_ratio}% instance mode, seed {args.drop_seed})')
+             f'(drop {args.drop_ratio}% {args.drop_mode} mode, seed {args.drop_seed}{detail})')
     images = subset_cache(rec, frames, size, Path(args.cache_dir) / rec.name)
     images = CachedImages(images)
     idx = {f: i for i, f in enumerate(frames)}
@@ -193,7 +209,7 @@ def build_data(args, rec, size, grid, device, native):
                  f'frames, sigma {sigma_cells:.2f} cells, weight {args.pseudo_weight}')
     if te is not None:
         te.gts = [in_grid(ground_points(people[f], rec.roi), grid) for f in test]
-    return tr, te, dict(train=train, test=test)
+    return tr, te, dict(train=train, test=test, excluded=excluded, drop_stats=drop_stats)
 
 
 @torch.no_grad()
@@ -255,7 +271,10 @@ def main():
     out.with_suffix('.split.json').write_text(json.dumps(dict(
         method=(f'chronological, last {args.test_frames} labelled frames test, rest train' if args.test_frames else
                 f'chronological first floor({args.train_ratio} * n) labelled frames train, rest test'),
-        drop=dict(ratio=args.drop_ratio, seed=args.drop_seed, mode='instance', frames='train only'), **split),
+        drop=dict(ratio=args.drop_ratio, seed=args.drop_seed, mode=args.drop_mode, frames='train only',
+                  exclude_frames=args.exclude_frames, exclude_seed=args.exclude_seed,
+                  **{k: v for k, v in split['drop_stats'].items() if k != 'mode'}),
+        **{k: v for k, v in split.items() if k != 'drop_stats'}),
         indent=1), encoding='utf-8')
     grids = camera_grids(rec.cams, grid).to(device)
 
