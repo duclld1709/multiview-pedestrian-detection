@@ -11,7 +11,7 @@ from multiview_detector.models.checkpoint import load_detector
 from multiview_detector.models.lite import MVDeTrLite, MVDetLite, build_model
 from multiview_detector.utils.heatmap import focal_loss
 from realtime_demo.datasets import checkpoint_dataset
-from training.labels import chronological_split, drop_instances
+from training.labels import chronological_split, drop_instances, drop_nested, fill_group_quota
 from training.losses import brl_focal_loss, brl_gaussian_mse, gaussian_mse
 
 
@@ -94,6 +94,19 @@ class LabelTests(unittest.TestCase):
 
 
 class LossTests(unittest.TestCase):
+    def test_group_quota_is_exact_and_splits_at_most_one_group(self):
+        self.assertEqual(fill_group_quota([[0, 1, 2], [3], [4, 5]], 3), ([0, 1, 2], 0))
+        self.assertEqual(fill_group_quota([[0, 1, 2], [3], [4, 5]], 4), ([0, 1, 2, 3], 0))  # skips [4, 5]
+        self.assertEqual(fill_group_quota([[0, 1, 2], [3, 4]], 1), ([0], 1))
+        hidden, n_split = fill_group_quota([[0, 1], [2, 3], [4, 5, 6]], 5)
+        self.assertEqual((len(hidden), len(set(hidden)), n_split), (5, 5, 1))
+
+    def test_nested_drop_is_a_subset_across_ratios(self):
+        people = [{'positionID': i} for i in range(9)]
+        kept45, _ = drop_nested(people, .45, 7)
+        kept60, _ = drop_nested(people, .60, 7)
+        self.assertTrue(all(p in kept45 for p in kept60))
+
     def test_brl_equals_base_loss_without_confident_background(self):
         target = torch.zeros(2, 8, 8)
         target[:, 4, 4] = 1

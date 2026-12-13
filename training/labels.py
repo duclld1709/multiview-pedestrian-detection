@@ -181,11 +181,24 @@ def proximity_groups(points, link_m=GROUP_LINK_M):
 def fill_group_quota(groups, k):
     """Indices to hide: whole groups taken in the given (random) order until exactly k people are hidden.
 
+    Every group that still fits the remaining quota is taken whole; a group too large is skipped, not a stop.
+    Only if the quota is still short after one pass is ONE skipped group split (its first members), so the
+    quota stays exact and as few kept people as possible stand within 1 m of a hidden one.
+
     groups  list of index lists, already shuffled; sizes sum to n >= k
     returns (hidden indices, number of groups that had to be split to hit k exactly)
     """
-    # TODO(human)
-    raise NotImplementedError
+    hidden, skipped = [], []
+    for group in groups:
+        if len(hidden) + len(group) <= k:
+            hidden += group
+        else:
+            skipped.append(group)
+    need = k - len(hidden)
+    if need == 0:
+        return hidden, 0
+    # every skipped group is larger than `need` (it did not fit when less was hidden), so one split suffices
+    return hidden + skipped[0][:need], 1
 
 
 def drop_groups(people, points, ratio, frame, seed=1):
