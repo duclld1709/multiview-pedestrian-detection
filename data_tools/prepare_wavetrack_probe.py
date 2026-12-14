@@ -27,8 +27,18 @@ def main():
     if not (dst / 'Image_subsets').exists():
         os.symlink(src / 'Image_subsets', dst / 'Image_subsets', target_is_directory=True)
     shutil.copytree(src / 'calibrations', dst / 'calibrations', dirs_exist_ok=True)
+    grid_json = dst / 'calibrations' / 'grid.json'
+    if not grid_json.exists():
+        # some uploads (e.g. Kaggle WaveTrackNew) ship only calibration.json: same roi/world, tvec unit under units
+        calib = json.loads((dst / 'calibrations' / 'calibration.json').read_text(encoding='utf-8'))
+        roi = {k: v for k, v in calib['roi'].items() if k != 'note'}
+        grid_json.write_text(json.dumps({
+            'version': 1, 'extrinsic_tvec_unit': calib['units']['extr_xml_tvec'],
+            'position_convention': 'grid-node-v1', 'roi': roi, 'world': calib.get('world', {})}, indent=2),
+            encoding='utf-8')
+        print(f'{grid_json}: written from calibration.json (roi {roi})')
 
-    grid = Dataset(src, labels=src / 'annotations_positions', kind='wavetrack')
+    grid = Dataset(dst, labels=src / 'annotations_positions', kind='wavetrack')
     x0, y0 = grid.roi['x0'], grid.roi['y0']
     files = filled = 0
     for path in sorted((src / 'annotations_positions').glob('*.json')):
@@ -46,6 +56,7 @@ def main():
         (dst / 'annotations_positions' / path.name).write_text(json.dumps(people), encoding='utf-8')
         files += 1
     print(f'{dst}: {files} label files, {filled} positionID filled from position_m')
+    (dst / '.prepared').touch()
 
 
 if __name__ == '__main__':
