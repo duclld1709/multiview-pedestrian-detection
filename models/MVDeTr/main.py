@@ -22,6 +22,17 @@ from multiview_detector.utils.draw_curve import draw_curve
 from multiview_detector.utils.str2bool import str2bool
 from multiview_detector.trainer import PerspectiveTrainer
 from multiview_detector.loss import FocalLoss, BRLFocalLoss, PseudoLabelLoss, HeatmapLoss
+from multiview_detector.utils.tensor_utils import _sigmoid
+
+
+@torch.no_grad()
+def probe_batches(model, loader):
+    """(frames, sigmoid BEV heatmap, kept-label heatmap target) per batch: the q and y the focal loss compares."""
+    model.eval()
+    for data, world_gt, _, affine_mats, frame in loader:
+        (world_heatmap, _), _ = model(data.cuda(), affine_mats)
+        yield frame, _sigmoid(world_heatmap.float())[:, 0], world_gt['heatmap'][:, 0].to(world_heatmap.device)
+    model.train()
 
 
 def build_focal_loss(args):
@@ -99,8 +110,8 @@ def main(args):
     elif 'multiviewx' in args.dataset:
         base = MultiviewX(os.path.expanduser(args.data_path or '~/Data/MultiviewX'))
     elif args.dataset == 'wavetrack':
-        if args.drop_ratio or args.use_pseudo_labels or args.semi_supervised or args.reID or args.id_ratio:
-            raise ValueError('WaveTrack supports full-label detection only')
+        if args.drop_mode != 'instance' or args.use_pseudo_labels or args.semi_supervised or args.reID or args.id_ratio:
+            raise ValueError('WaveTrack supports full-label or instance-drop detection only')
         sys.path.append(str(Path(__file__).resolve().parents[2]))
         from models.wavetrack import WaveTrack
 
@@ -109,7 +120,7 @@ def main(args):
                          grid_multiple=pool_stride * args.world_reduce)
     else:
         raise ValueError(f'Unknown dataset: {args.dataset}')
-    train_set = frameDataset(base, train=True, world_reduce=args.world_reduce,
+    train_set = frameDataset(base, train=True, world_reduce=args.world_reduce, train_ratio=args.train_ratio,
                              img_reduce=args.img_reduce, world_kernel_size=args.world_kernel_size,
                              img_kernel_size=args.img_kernel_size, semi_supervised=args.semi_supervised,
                              dropout=args.dropcam, augmentation=args.augmentation, drop_ratio=args.drop_ratio,
@@ -118,7 +129,7 @@ def main(args):
                              pseudo_conf_threshold=args.pseudo_conf_threshold,
                              pseudo_sigma_m=args.pseudo_sigma_m,
                              pseudo_suppress_radius_m=args.pseudo_suppress_radius_m)
-    test_set = frameDataset(base, train=False, world_reduce=args.world_reduce,
+    test_set = frameDataset(base, train=False, world_reduce=args.world_reduce, train_ratio=args.train_ratio,
                             img_reduce=args.img_reduce, world_kernel_size=args.world_kernel_size,
                             img_kernel_size=args.img_kernel_size, drop_ratio=args.drop_ratio,
                             drop_mode=args.drop_mode)
@@ -194,6 +205,18 @@ def main(args):
     # scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, [10, 15], 0.1)
     # scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, warmup_lr_scheduler)
 
+    probe = None
+    if args.dataset == 'wavetrack' and args.drop_ratio and args.drop_mode == 'instance':
+        from models.hidden_probe import HiddenProbe
+        # train frames without augmentation / camera dropout; tau_pos / tau_conf: the AABL thresholds
+        probe_set = frameDataset(base, train=True, world_reduce=args.world_reduce, train_ratio=args.train_ratio,
+                                 img_reduce=args.img_reduce, world_kernel_size=args.world_kernel_size,
+                                 img_kernel_size=args.img_kernel_size, augmentation=False,
+                                 drop_ratio=args.drop_ratio, drop_mode=args.drop_mode)
+        probe = HiddenProbe(base, probe_set.anno_dir, args.world_reduce, args.brl_pos_thr, args.brl_confuse_thr, logdir)
+        probe_loader = DataLoader(probe_set, batch_size=args.batch_size, shuffle=False,
+                                  num_workers=args.num_workers, pin_memory=True)
+
     trainer = PerspectiveTrainer(model, logdir, args.cls_thres, args.alpha, args.use_mse, args.id_ratio,
                                  focal_loss=build_focal_loss(args))
 
@@ -219,6 +242,9 @@ def main(args):
             test_moda_s.append(moda)
             draw_curve(os.path.join(logdir, 'learning_curve.jpg'), x_epoch, train_loss_s, test_loss_s, test_moda_s)
             torch.save(model.state_dict(), os.path.join(logdir, 'MultiviewDetector.pth'))
+            torch.save(model.state_dict(), os.path.join(logdir, f'MultiviewDetector_ep{epoch:02d}.pth'))
+            if probe is not None:
+                probe.run(epoch, probe_batches(model, probe_loader))
     else:
         model.load_state_dict(torch.load(os.path.join(logdir, 'MultiviewDetector.pth')))
         model.eval()
@@ -242,6 +268,7 @@ if __name__ == '__main__':
     parser.add_argument('-b', '--batch_size', type=int, default=1, help='input batch size for training')
     parser.add_argument('--dropout', type=float, default=0.0)
     parser.add_argument('--dropcam', type=float, default=0.0)
+    parser.add_argument('--train_ratio', type=float, default=0.9, help='chronological train fraction')
     parser.add_argument('--epochs', type=int, default=10, help='number of epochs to train')
     parser.add_argument('--lr', type=float, default=5e-4, help='learning rate')
     parser.add_argument('--base_lr_ratio', type=float, default=0.1)

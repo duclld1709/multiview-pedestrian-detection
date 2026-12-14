@@ -126,7 +126,7 @@ class frameDataset(VisionDataset):
             if frame in frame_range:
                 if self.frame_pseudo and not os.path.isfile(os.path.join(self.anno_dir, fname)):
                     self.unlabeled_frames.add(frame)
-                all_pedestrians = (self.base.read_annotations(frame) if self.is_wavetrack else
+                all_pedestrians = (self.base.read_annotations(frame, self.anno_dir) if self.is_wavetrack else
                                    load_annotation(self.anno_dir, fname))
                 i_s, j_s, v_s = [], [], []
                 head_row_cam_s, head_col_cam_s = [[] for _ in range(self.num_cam)], \

@@ -26,6 +26,20 @@ from multiview_detector.utils.logger import Logger
 from multiview_detector.utils.draw_curve import draw_curve
 from multiview_detector.utils.image_utils import img_color_denormalize
 from multiview_detector.trainer import PerspectiveTrainer
+import torch.nn.functional as F
+
+
+@torch.no_grad()
+def probe_batches(model, loader, dataset):
+    """(frames, raw BEV map, kept-label soft target) per batch: the q and y the BEV loss compares."""
+    model.eval()
+    kernel = dataset.map_kernel.float()
+    for data, map_gt, _, frame in loader:
+        map_res, _ = model(data)
+        target = F.adaptive_max_pool2d(map_gt.to(map_res.device), map_res.shape[2:])  # as GaussianMSE / BRL
+        target = F.conv2d(target, kernel.to(target.device), padding=int((kernel.shape[-1] - 1) / 2))
+        yield frame, map_res[:, 0], target[:, 0]
+    model.train()
 
 def build_criterion(args):
     frame_pseudo = validate_frame_pseudo(
@@ -83,8 +97,8 @@ def main(args):
         data_path = os.path.expanduser(args.data_path or '~/Data/MultiviewX')
         base = MultiviewX(data_path)
     elif args.dataset == 'wavetrack':
-        if args.drop_ratio or args.use_pseudo_labels or args.reID:
-            raise ValueError('WaveTrack supports full-label detection only')
+        if args.drop_mode != 'instance' or args.use_pseudo_labels or args.reID:
+            raise ValueError('WaveTrack supports full-label or instance-drop detection only')
         sys.path.append(str(Path(__file__).resolve().parents[2]))
         from models.wavetrack import WaveTrack
 
@@ -95,6 +109,7 @@ def main(args):
     if args.use_pseudo_labels and not args.pseudo_cache:
         raise ValueError('--use_pseudo_labels requires --pseudo_cache')
     train_set = frameDataset(base, train=True, transform=train_trans, grid_reduce=4, drop_ratio=args.drop_ratio,
+                             train_ratio=args.train_ratio,
                              drop_mode=args.drop_mode,
                              pseudo_cache=args.pseudo_cache if args.use_pseudo_labels else None,
                              pseudo_conf_threshold=args.pseudo_conf_threshold,
@@ -102,6 +117,7 @@ def main(args):
                              pseudo_suppress_radius_m=args.pseudo_suppress_radius_m,
                              use_aux_branch=use_aux_branch)
     test_set = frameDataset(base, train=False, transform=train_trans, grid_reduce=4, drop_ratio=args.drop_ratio,
+                            train_ratio=args.train_ratio,
                            drop_mode=args.drop_mode, use_aux_branch=use_aux_branch)
 
     train_loader = torch.utils.data.DataLoader(train_set, batch_size=args.batch_size, shuffle=True,
@@ -176,6 +192,15 @@ def main(args):
 
     trainer = PerspectiveTrainer(model, criterion, logdir, denormalize, args.cls_thres, args.alpha)
 
+    probe = None
+    if args.dataset == 'wavetrack' and args.drop_ratio and args.drop_mode == 'instance':
+        from models.hidden_probe import HiddenProbe
+        # tau_pos / tau_conf: the AABL thresholds, also recorded for the original-loss run
+        probe = HiddenProbe(base, train_set.anno_dir, train_set.grid_reduce, args.brl_pos_thr,
+                            args.brl_confuse_thr, logdir)
+        probe_loader = torch.utils.data.DataLoader(train_set, batch_size=args.batch_size, shuffle=False,
+                                                   num_workers=args.num_workers, pin_memory=True)
+
     # learn
     if args.resume is None:
         print('Testing...')
@@ -198,6 +223,9 @@ def main(args):
                        test_loss_s, test_prec_s, test_moda_s)
             # save
             torch.save(model.state_dict(), os.path.join(logdir, 'MultiviewDetector.pth'))
+            torch.save(model.state_dict(), os.path.join(logdir, f'MultiviewDetector_ep{epoch:02d}.pth'))
+            if probe is not None:
+                probe.run(epoch, probe_batches(model, probe_loader, train_set))
     else:
         resume_fname = logdir + '/MultiviewDetector.pth'
         model.load_state_dict(torch.load(resume_fname))
@@ -224,6 +252,7 @@ if __name__ == '__main__':
     parser.add_argument('-j', '--num_workers', type=int, default=4)
     parser.add_argument('-b', '--batch_size', type=int, default=1, metavar='N',
                         help='input batch size for training (default: 1)')
+    parser.add_argument('--train_ratio', type=float, default=0.9, help='chronological train fraction')
     parser.add_argument('--epochs', type=int, default=10, metavar='N', help='number of epochs to train (default: 10)')
     parser.add_argument('--lr', type=float, default=0.1, metavar='LR', help='learning rate (default: 0.1)')
     parser.add_argument('--weight_decay', type=float, default=5e-4)

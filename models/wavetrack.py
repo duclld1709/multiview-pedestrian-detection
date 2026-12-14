@@ -80,8 +80,8 @@ class WaveTrack:
         return ((positions[:, 0] >= 0) & (positions[:, 0] < self.roi_grid_max[0]) &
                 (positions[:, 1] >= 0) & (positions[:, 1] < self.roi_grid_max[1]))
 
-    def read_annotations(self, frame):
-        path = self.annotation_paths[frame]
+    def read_annotations(self, frame, anno_dir=None):
+        path = self.annotation_paths[frame] if anno_dir is None else Path(anno_dir) / self.annotation_paths[frame].name
         people = json.loads(path.read_text(encoding='utf-8-sig'))
         height, width = self.img_shape
         bounds = ('xmin', 'ymin', 'xmax', 'ymax')
