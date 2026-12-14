@@ -3,8 +3,8 @@
     python data_tools/prepare_wavetrack_probe.py --src /kaggle/input/.../WaveTrackNew --dst Data/WaveTrackNew
 
 Image_subsets is symlinked, calibrations copied, annotations_positions/<frame>.json copied with a missing
-positionID filled from position_m on the ROI grid (positionID = round(Y / cell) * cols + round(X / cell),
-the convention of the labelled files); other files there (e.g. *.review-backup) are skipped.
+positionID filled from position_m by the labelling tool's own Dataset.position (floor onto the grid node,
+as in the labelled files); other files there (e.g. *.review-backup) are skipped.
 """
 import argparse
 import json
@@ -12,6 +12,8 @@ import os
 import shutil
 import sys
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from data_tools.wave_tool.dataset import Dataset  # noqa: E402
@@ -39,7 +41,6 @@ def main():
         print(f'{grid_json}: written from calibration.json (roi {roi})')
 
     grid = Dataset(dst, labels=src / 'annotations_positions', kind='wavetrack')
-    x0, y0 = grid.roi['x0'], grid.roi['y0']
     files = filled = 0
     for path in sorted((src / 'annotations_positions').glob('*.json')):
         if not path.stem.isdigit():
@@ -47,11 +48,10 @@ def main():
         people = json.loads(path.read_text(encoding='utf-8-sig'))
         for person in people:
             if not isinstance(person.get('positionID'), int):
-                x, y = person['position_m']
-                col, row = round((x - x0) / grid.cell), round((y - y0) / grid.cell)
-                if not (0 <= row < grid.rows and 0 <= col < grid.cols):
-                    raise ValueError(f'{path.name}: position_m {person["position_m"]} outside the ROI grid')
-                person['positionID'] = row * grid.cols + col
+                try:
+                    person['positionID'] = grid.position(np.asarray(person['position_m'], dtype=float))
+                except ValueError as err:
+                    raise ValueError(f'{path.name}: position_m {person["position_m"]}: {err}') from None
                 filled += 1
         (dst / 'annotations_positions' / path.name).write_text(json.dumps(people), encoding='utf-8')
         files += 1
