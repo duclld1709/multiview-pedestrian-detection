@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ôn bảo vệ AIP491</title>
+<meta name="claude:search" content="Trang ôn tập tương tác cho buổi bảo vệ đồ án về phát hiện người đa camera khi thiếu nhãn. Gồm công thức hiển thị bằng KaTeX kèm giải thích từng thành phần, hình gốc của báo cáo có số trang, bộ thử AABL kéo thanh trượt, máy tính MODA, biểu đồ kết quả và bài tập có đáp án. Giống một sổ tay ôn thi hay study guide dạng web.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f1f1f1);--mute:light-dark(#5c5c5c,#a9a9a9);--rule:light-dark(#111111,#e9e9e9);--soft:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d9d9d9,#333333);--red:light-dark(#e4002b,#ff4d66);--redsoft:light-dark(#fde6ea,#3a1219);--ok:light-dark(#0a7a3d,#4cd38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-stretch:112%;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;border-top:6px solid var(--rule);padding-top:14px;margin-bottom:6px}
+h3{font-size:21px;font-weight:700;margin:30px 0 8px}
+p{margin:8px 0;max-width:72ch}
+a{color:var(--red)}
+.lead{font-size:18px;max-width:70ch}
+.mute{color:var(--mute)}
+.src{font-size:13.5px;color:var(--mute)}
+.scroll{overflow-x:auto}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px;padding:10px 10px;border-radius:6px}
+nav a:hover,nav a:focus-visible{background:var(--soft)}
+nav a.done{color:var(--ok)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}
+.stat b{display:block;font-size:40px;font-stretch:112%;font-weight:800;line-height:1;color:var(--red)}
+.stat span{font-size:14px;color:var(--mute)}
+.panel{background:var(--soft);border-radius:10px;padding:18px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin:10px 0}
+label{font-size:14px;font-weight:600;display:block}
+label output{font-weight:400;color:var(--mute);margin-left:4px}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+input[type=number]{font:inherit;font-size:16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.seg{display:inline-flex;border:2px solid var(--rule);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--rule);color:var(--bg)}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border:2px solid var(--rule);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:12px}
+.out div{border-top:2px solid var(--rule);padding-top:6px}
+.out b{display:block;font-size:24px;font-stretch:112%}
+.out span{font-size:13.5px;color:var(--mute)}
+.tag{display:inline-block;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--rule);color:var(--bg)}
+.tag.amb{background:var(--red);color:#fff}
+svg text{fill:var(--mute);font-size:12px;font-family:Archivo,Arial,sans-serif}
+.eqcard{border-top:2px solid var(--rule);margin:22px 0;padding-top:10px}
+.eqhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
+.eqhead strong{font-size:17px}
+.eq{overflow-x:auto;overflow-y:hidden;padding:10px 0;font-size:17px}
+.parts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px}
+@media(max-width:760px){.parts{grid-template-columns:minmax(0,1fr)}}
+.parts h4{margin:10px 0 4px;font-size:14px;text-transform:none;color:var(--red)}
+.parts ul{margin:0;padding-left:18px}
+.parts li{margin:3px 0}
+figure{margin:22px 0}
+figure img{max-width:100%;height:auto;display:block;border:1px solid var(--line);background:#fff;border-radius:4px}
+figcaption{font-size:14.5px;margin-top:8px;max-width:90ch}
+figcaption b{color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{border-bottom:2px solid var(--rule);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.note{border-left:4px solid var(--red);padding:6px 14px;margin:16px 0;background:var(--redsoft);border-radius:0 8px 8px 0}
+.note p{margin:4px 0}
+.ex{border-top:1px solid var(--line);padding:12px 0}
+.ex .q{display:flex;gap:10px;align-items:flex-start}
+.ex .q b{flex:none;color:var(--red)}
+.ex details{margin:8px 0 0 0}
+.ex summary{cursor:pointer;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+.ex .a{background:var(--soft);padding:10px 14px;border-radius:8px;margin-top:6px}
+.ex label.chk{display:inline-flex;gap:8px;align-items:center;font-weight:500;margin-left:14px;font-size:14px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok)}
+.secdone{display:flex;align-items:center;gap:10px;margin-top:22px;font-weight:600}
+.bars{display:grid;gap:14px;margin-top:12px}
+.det h4{margin:0 0 4px;font-size:15px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13.5px}
+.track{position:relative;height:16px;background:var(--soft);border-radius:3px}
+.fill{height:100%;border-radius:3px;background:var(--mute)}
+.fill.best{background:var(--red)}
+.full{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--rule)}
+.legend{font-size:13.5px;color:var(--mute);margin-top:8px}
+.card{border:2px solid var(--rule);border-radius:10px;padding:16px;min-height:150px;display:flex;flex-direction:column;gap:10px}
+.card .who{font-size:13.5px;color:var(--red);font-weight:700}
+.card .qq{font-size:19px;font-weight:700;font-stretch:108%;line-height:1.25}
+.card .aa{display:none}
+.card.open .aa{display:block}
+.flash{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.flash>.card{flex:0 0 min(560px,88%);scroll-snap-align:start}
+.prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px;max-width:420px}
+.prog i{display:block;height:100%;background:var(--ok);width:0}
+footer{border-top:6px solid var(--rule)}
+.rule3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:16px 0}
+.rule3>div{border-top:4px solid var(--rule);padding-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px}
+.rule3>div>b{grid-row:span 2;font-size:34px;font-stretch:112%;line-height:1;color:var(--red)}
+.rule3 p{margin:2px 0}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.chip.pos{background:var(--rule);color:var(--bg)}
+.chip.amb{background:var(--red);color:#fff}
+.chip.neg{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.who3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
+.who3>div{border-top:2px solid var(--rule);padding-top:6px;font-size:14.5px}
+.who3 h4{margin:0 0 4px;font-size:15px}
+.who3 .num{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .3s}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<div>
+<h1>AABL đổi chiều gradient tại người bị thiếu nhãn</h1>
+<p class="lead">Ôn bảo vệ đồ án AIP491: phát hiện người đa camera khi nhãn thiếu. Loss gốc phạt người không có nhãn như nền. AABL đổi phần phạt đó thành lực kéo nhẹ về phía "là người", còn PL bổ sung tâm người lấy từ YOLO.</p>
+<div class="stats">
+<div class="stat"><b>30/30</b><span>cấu hình AABL + PL hơn loss gốc (tr. 41)</span></div>
+<div class="stat"><b>22.7 → 84.2</b><span>MODA MVDet, WILDTRACK, thiếu 60% (Table 10, tr. 40)</span></div>
+<div class="stat"><b>0.0 → 86.2</b><span>MODA MVDeTr, cùng điều kiện</span></div>
+</div>
+<p class="src" style="margin-top:18px">Nguồn: <code>Final_Report_Thesis_Manh (1).pdf</code> (số trang in ở chân trang) và thư mục <code>latex_AIP491</code>. Hình được cắt nguyên từ PDF. Công thức chép từ LaTeX, số Eq. theo PDF.</p>
+<div class="prog" aria-label="Tiến độ ôn"><i id="progbar"></i></div>
+<p class="src" id="progtxt">Đã ôn 0/9 phần, đã làm 0 bài tập.</p>
+</div>
+
+</div>
+</header>
+
+<nav class="scroll" aria-label="Các phần" id="nav"></nav>
+
+<main>
+
+<section class="band" id="lab"><div class="wrap">
+<h2>AABL trong 1 phút</h2>
+<p class="lead">Trên một lát cắt bản đồ BEV có ba thứ: <b>A</b> là người có nhãn, <b>B</b> là người bị thiếu nhãn, <b>C</b> không phải người nhưng mô hình hơi nhầm. Mô hình không biết B bị thiếu nhãn. Đi qua ba bước để thấy loss gốc làm hỏng gì và AABL sửa thế nào.</p>
+<div class="rule3">
+<div><b>1</b><p><strong>Ô này có nhãn hỗ trợ?</strong> (y ≥ τ_pos)</p><p>Có: <span class="chip pos">dương</span>, giữ loss gốc.</p></div>
+<div><b>2</b><p><strong>Không nhãn, nhưng mô hình đang thấy người rõ?</strong> (q ≥ τ_conf)</p><p>Có: <span class="chip amb">mơ hồ</span>. Có thể là người bị thiếu nhãn, nên thôi phạt và kéo nhẹ lên với lực β.</p></div>
+<div><b>3</b><p><strong>Còn lại</strong></p><p><span class="chip neg">nền</span>: phạt như loss gốc.</p></div>
+</div>
+<p class="mute">Ví von: chấm bài khi đáp án bị thiếu vài câu. Câu không có trong đáp án nhưng học sinh trả lời rất chắc thì không gạch sai mà cho một ít điểm; câu trả lời lưỡng lự vẫn chấm như cũ.</p>
+
+<div class="panel">
+<div class="seg" role="group" aria-label="Bước" id="abstep">
+<button data-s="1" aria-pressed="true">1. Vấn đề</button>
+<button data-s="2" aria-pressed="false">2. Chia vùng</button>
+<button data-s="3" aria-pressed="false">3. AABL sửa</button>
+</div>
+<p id="abcap" aria-live="polite" style="max-width:none;min-height:5.2em"></p>
+<svg id="aabsvg" width="100%" height="316" role="img" aria-label="Lát cắt BEV: target, dự đoán, vùng AABL và hướng mô hình bị đẩy tại từng ô"></svg>
+<p class="legend"><span class="chip pos">dương</span> <span class="chip amb">mơ hồ</span> <span class="chip neg">nền</span> · <span style="color:var(--ink)">▼ đẩy dự đoán xuống</span> · <span style="color:var(--ok)">▲ kéo dự đoán lên</span> · mũi tên mờ nét đứt: loss gốc tại cùng ô, để so sánh</p>
+<div class="ctrls">
+<div><label for="abqB">B (thiếu nhãn): mô hình tự tin <output id="oabqB"></output></label><input id="abqB" type="range" min="0.05" max="1" step="0.01" value="0.8"></div>
+<div><label for="abqC">C (vật nhầm): mô hình tự tin <output id="oabqC"></output></label><input id="abqC" type="range" min="0" max="1" step="0.01" value="0.35"></div>
+<div><label for="abtc">τ_conf <output id="oabtc"></output></label><input id="abtc" type="range" min="0.05" max="0.9" step="0.01" value="0.3"></div>
+<div><label for="abb">β <output id="oabb"></output></label><input id="abb" type="range" min="0" max="1" step="0.01" value="0.1"></div>
+</div>
+<div class="who3" id="abcards"></div>
+<p class="src">Mô phỏng minh họa cho họ MSE (MVDet, SHOT) với τ_pos = 0.1 và mặc định τ_conf = 0.3, β = 0.1 như Table 8 (tr. 34). Đường dự đoán là số tự tạo, không lấy từ report. Mũi tên chỉ hướng bước train đẩy dự đoán (ngược dấu gradient); độ dài theo căn bậc hai của độ lớn để lực nhỏ của AABL vẫn nhìn thấy được. Gradient lấy theo Eq. (8), chưa chia |Ω|.</p>
+</div>
+<p>Thử: kéo <b>B</b> xuống dưới τ_conf, AABL không nhận ra B nữa (31/126 tâm bị xóa rơi vào trường hợp này, tr. 49), nên cần PL ở Phần 6. Kéo <b>C</b> lên trên τ_conf, AABL kéo cả vật nhầm lên: đó là rủi ro "củng cố false positive tự tin" (Table 7, tr. 32). Tăng τ_conf loại được C nhưng có thể bỏ sót B. Muốn tính số cho một ô, xem <a href="#cell">bộ tính ở Phần 5</a>.</p>
+</div></section>
+
+<section class="band" id="p1"><div class="wrap">
+<h2>Phần 1. Bài toán: người không có nhãn bị dạy thành nền</h2>
+<p class="lead">Mỗi frame train chỉ có một phần số người được gán nhãn. Loss gốc coi mọi ô không có nhãn là nền, nên phạt đúng những người cần phát hiện. Report gọi đây là false-negative supervision (tr. 12, 27).</p>
+
+<div class="two">
+<figure><img src="img/fig01.webp" alt="Nhiều camera nhìn cùng một khu vực, đầu ra là bản đồ chiếm chỗ nhìn từ trên xuống" loading="lazy" width="903" height="706">
+<figcaption><b>Figure 1, tr. 7.</b> Bài toán MVPD: từ các ảnh đồng bộ ở nhiều góc nhìn, dự đoán bản đồ chiếm chỗ (occupancy map) nhìn từ trên xuống.</figcaption></figure>
+<figure><img src="img/fig02.webp" alt="Bản đồ BEV đầy đủ và bản đồ bị bỏ một số người, nối với người tương ứng trong ảnh camera" loading="lazy" width="1280" height="638">
+<figcaption><b>Figure 2, tr. 9.</b> Nhãn thiếu. Trên: BEV đầy đủ và hai view. Dưới: một số người bị bỏ khỏi target BEV (dấu × đỏ), nhưng vẫn nhìn thấy trong ảnh. Ảnh từ MultiviewX.</figcaption></figure>
+</div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Định nghĩa nhãn thiếu</strong><span class="src">Eq. (1), tr. 12</span></div>
+<div class="eq">\mathcal{G}_t^{\mathrm{obs}} \subseteq \mathcal{G}_t^{\mathrm{full}}, \qquad \mathcal{G}_t^{\mathrm{miss}} = \mathcal{G}_t^{\mathrm{full}} \setminus \mathcal{G}_t^{\mathrm{obs}}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul>
+<li><span class="m">\mathcal{G}_t^{\mathrm{full}}</span>: mọi người thật sự có trong frame t.</li>
+<li><span class="m">\mathcal{G}_t^{\mathrm{obs}}</span>: người có nhãn, thứ duy nhất dùng để train.</li>
+<li><span class="m">\mathcal{G}_t^{\mathrm{miss}}</span>: người vẫn hiện trong ảnh ở mọi view nhưng không có trong target.</li></ul></div>
+<div><h4>Vì sao định nghĩa như vậy</h4><ul>
+<li>Mô hình không được biết ai bị thiếu. Đây là điểm khác semi-supervised, nơi cả frame không có nhãn và mô hình biết điều đó (tr. 12, 20).</li>
+<li>Ảnh vẫn giữ nguyên, nên người thiếu nhãn vẫn đóng góp đặc trưng ảnh vào biểu diễn BEV.</li></ul></div>
+</div></div>
+
+<h3>Đầu vào, đầu ra (tr. 12)</h3>
+<ul>
+<li><b>Đầu vào:</b> N ảnh RGB chụp cùng lúc từ N camera tĩnh có vùng nhìn chồng lấn, kèm calibration (tham số nội và ngoại).</li>
+<li><b>Đầu ra:</b> vị trí người (x, y) trên mặt đất z = 0, đơn vị mét. Bên trong mô hình là heatmap BEV; mỗi cực đại cục bộ là một người.</li>
+<li><b>Box từng view:</b> mô hình hóa người bằng hình trụ cố định, chiếu vào camera, lấy hộp bao. Demo dùng hình trụ bán kính 0.25 m, cao 1.8 m (tr. 38).</li>
+</ul>
+
+<h3>Các chế độ học (tr. 20)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Chế độ</th><th>Cái gì thiếu</th><th>Mô hình biết chỗ thiếu?</th><th>Liên hệ đồ án</th></tr></thead>
+<tbody>
+<tr><td>Fully supervised</td><td>Không</td><td>Không cần</td><td>5 baseline gốc thiết kế cho chế độ này</td></tr>
+<tr><td><b>Partial supervision</b></td><td>Một số người mỗi frame</td><td><b>Không</b></td><td>Bài toán chính</td></tr>
+<tr><td>Semi-supervised</td><td>Cả frame</td><td>Có, nên bỏ qua loss được</td><td>Protocol per-frame mượn ý này</td></tr>
+<tr><td>Unsupervised (UMPD)</td><td>Toàn bộ nhãn</td><td>Có</td><td>Điểm so sánh: 76.6% MODA trên WILDTRACK</td></tr>
+<tr><td>Noisy labels</td><td>Nhãn sai</td><td>Không</td><td>Ngoài phạm vi (tr. 14)</td></tr>
+</tbody></table></div>
+
+<h3>Ba câu hỏi nghiên cứu (tr. 11) và hai khoảng trống (tr. 21)</h3>
+<div class="two">
+<ol>
+<li><b>RQ1:</b> <i>How does increasing the annotation removal rate affect the performance of existing MVPD detectors?</i><br>Tăng tỷ lệ bỏ nhãn thì các MVPD detector hiện có giảm hiệu năng thế nào?<br><span class="src">Trả lời: Table 10–11, tr. 40</span></li>
+<li><b>RQ2:</b> <i>To what extent does modifying the training loss mitigate degradation under random missing annotations?</i><br>Sửa hàm loss khi train giảm được mức sụt tới đâu, dưới nhãn thiếu ngẫu nhiên?<br><span class="src">Trả lời: so loss gốc / AABL / PL / AABL+PL, kết quả chính và ablation (tr. 23)</span></li>
+<li><b>RQ3:</b> <i>How do other removal protocols affect detectors with the modified loss?</i><br>Các protocol bỏ nhãn khác ảnh hưởng ra sao tới detector đã dùng loss mới?<br><span class="src">Trả lời: non-random Table 17, tr. 45; per-frame Table 18, tr. 47</span></li>
+</ol>
+<ol>
+<li><b>MVPD với nhãn thiếu chưa được nghiên cứu.</b> Các phương pháp MVPD có giám sát giả định nhãn đầy đủ; các hướng giảm giám sát bỏ hẳn nhãn đích và mất độ chính xác. Vùng trung gian, khi mỗi frame chỉ có một phần người được gán nhãn, chưa có protocol và chưa được khai thác.</li>
+<li><b>Cách xử lý nhãn thiếu hiện có không chuyển thẳng sang MVPD được.</b> Soft sampling và BRL trong object detection nhận diện negative không chắc chắn qua độ chồng lấn box với nhãn. Heatmap BEV dày đặc không có box, và vị trí người thiếu nhãn không biết trước.</li>
+</ol>
+</div>
+<figure><img src="img/fig03.webp" alt="Biểu đồ MODA của 5 detector giảm dần khi bỏ 20, 45, 60 phần trăm nhãn" loading="lazy" width="1280" height="759" style="width:min(100%,640px)">
+<figcaption><b>Figure 3, tr. 9.</b> MODA của 5 baseline trên WILDTRACK với nhãn đầy đủ và khi bỏ 20%, 45%, 60% nhãn mỗi frame (loss gốc). MVDeTr rơi về 0 từ mức 45%.</figcaption></figure>
+<div class="note"><p><b>Cần nhớ.</b> Đóng góp nằm ở <b>mức hàm loss</b>: không đổi kiến trúc, không đổi inference. Vì vậy cùng một thay đổi áp dụng được cho cả 5 detector (tr. 13, 22).</p></div>
+<div class="exs" data-part="1"></div>
+<label class="secdone"><input type="checkbox" data-sec="p1"> Đã ôn xong Phần 1</label>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+<h2>Phần 2. Dataset và protocol tạo nhãn thiếu</h2>
+<p class="lead">Nhãn thiếu được mô phỏng bằng cách xóa nhãn khỏi benchmark có nhãn đầy đủ, chỉ trên tập train, một lần trước khi train, với seed cố định. Tập test luôn giữ nhãn đầy đủ (tr. 24–25).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Dataset</th><th class="n">Camera</th><th>Frame có nhãn</th><th>Vùng, lưới BEV</th><th>Người mỗi frame</th><th class="n">Camera thấy một vị trí (TB)</th></tr></thead>
+<tbody>
+<tr><td>WILDTRACK (thật, ngoài trời)</td><td class="n">7</td><td>400, 2 fps</td><td>12 × 36 m, 480 × 1440 ô 2.5 cm</td><td>~20</td><td class="n">3.74</td></tr>
+<tr><td>MultiviewX (tổng hợp, Unity)</td><td class="n">6</td><td>400, 2 fps</td><td>16 × 25 m, 640 × 1000 ô</td><td>40</td><td class="n">4.41</td></tr>
+<tr><td>WaveTrack (của nhóm)</td><td class="n">5</td><td>870, 1 fps</td><td>7.82 × 6.02 m, nhãn trên lưới 312 × 240 ô 2.5 cm; train trên lưới 141 × 177 ô 5 cm (thêm lề 0.5 m)</td><td>4–9, TB 8.22</td><td class="n"></td></tr>
+</tbody></table></div>
+<p class="src">Nguồn: tr. 24. Chia tập: 90% frame đầu train, 10% cuối test (tr. 24). WILDTRACK: 360 train, 40 test.</p>
+<div class="two">
+<figure><img src="img/fig04.webp" alt="Bảy view camera của WILDTRACK" loading="lazy" width="1280" height="830"><figcaption><b>Figure 5, tr. 23.</b> Bảy view camera của WILDTRACK.</figcaption></figure>
+<figure><img src="img/fig06.webp" alt="Năm view camera của WaveTrack trong lớp học và sơ đồ bố trí camera" loading="lazy" width="1280" height="626"><figcaption><b>Figure 7, tr. 25.</b> Năm view và sơ đồ bố trí camera của WaveTrack. Tường, cột, cửa là vật che cố định.</figcaption></figure>
+</div>
+<figure><img src="img/fig05.webp" alt="Sáu view camera của MultiviewX" loading="lazy" width="1280" height="570" style="width:min(100%,820px)"><figcaption><b>Figure 6, tr. 24.</b> Sáu view camera của MultiviewX.</figcaption></figure>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Quota: số người bị bỏ mỗi frame</strong><span class="src">tr. 25</span></div>
+<div class="eq">K_t = \mathrm{round}(\rho\, M_t), \qquad \rho \in \{20\%,\ 45\%,\ 60\%\}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">M_t</span>: số người có nhãn đầy đủ ở frame t.</li><li><span class="m">\rho</span>: missing rate.</li><li><span class="m">K_t</span>: số người bị xóa nhãn; phần còn lại là <span class="m">\mathcal{G}_t^{\mathrm{obs}}</span>.</li></ul></div>
+<div><h4>Vì sao, và khi tăng ρ</h4><ul><li>Mỗi frame mất cùng một tỷ lệ, nên không có frame "sạch" nào để mô hình dựa vào.</li><li>Tăng ρ thì nhãn dương giảm tuyến tính, nhưng số người bị dạy thành nền tăng theo. Vì vậy MODA của loss gốc rơi nhanh hơn tuyến tính.</li></ul></div>
+</div>
+<div class="ctrls" style="width:min(100%,520px)">
+<div><label for="qm">M_t (người trong frame)</label><input id="qm" type="number" min="0" max="60" value="9"></div>
+<div><label for="qr">ρ (%)</label><input id="qr" type="number" min="0" max="100" value="60"></div>
+</div>
+<p id="qout" class="mute"></p>
+</div>
+
+<h3>Ba họ protocol</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Protocol</th><th>Cách bỏ</th><th>Phạm vi</th><th>Trả lời</th></tr></thead>
+<tbody>
+<tr><td><b>Per-instance (chính)</b></td><td>Bỏ ngẫu nhiên K_t người mỗi frame, seed 1</td><td>3 dataset, 5 detector</td><td>RQ1, RQ2</td></tr>
+<tr><td><b>Per-frame</b></td><td>Loại hẳn 20% frame train (72/360), các frame còn lại bỏ thêm 20% hoặc 60% số người</td><td>WILDTRACK; MVDet, MVDeTr</td><td>Thiếu cả frame thì sao</td></tr>
+<tr><td><b>Non-random</b></td><td>Bỏ người "khó" trước, thiếu quota thì bù ngẫu nhiên</td><td>WILDTRACK, 60%</td><td>RQ3</td></tr>
+</tbody></table></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Điểm che khuất (occlusion-biased)</strong><span class="src">tr. 26</span></div>
+<div class="eq">o_{i,c} = \max_{\substack{j \neq i \\ d_{j,c} \lt d_{i,c}}} \frac{|B_{i,c} \cap B_{j,c}|}{|B_{i,c}|}, \qquad o_i = \operatorname{mean}_{c \in V_i}\, o_{i,c}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">B_{i,c}</span>: box người i ở camera c; <span class="m">V_i</span>: các view người i hiện diện.</li><li><span class="m">d_{i,c}</span>: khoảng cách mặt đất từ người i tới tâm camera c.</li><li>Chia cho <span class="m">|B_{i,c}|</span> chứ không phải IoU: đo tỷ lệ thân người i bị che.</li></ul></div>
+<div><h4>Vì sao, ngưỡng</h4><ul><li>Điều kiện <span class="m">d_{j,c} \lt d_{i,c}</span>: chỉ người đứng gần camera hơn mới che được. Người đứng sau chỉ chồng box.</li><li>Tập ưu tiên: <span class="m">o_i \ge 0.25</span>, điểm cao bị bỏ trước.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Box nhỏ và ít view</strong><span class="src">tr. 26</span></div>
+<div class="eq">h_i^{\max} = \max_{c \in V_i} \left( y^{\max}_{i,c} - y^{\min}_{i,c} \right), \qquad n_i = |V_i|</div>
+<div class="parts">
+<div><h4>Box nhỏ</h4><ul><li>Lấy max qua các view: chọn người nhỏ ngay cả ở view thuận lợi nhất.</li><li>Tập ưu tiên <span class="m">h_i^{\max} \le 417</span> px, nhỏ hơn bị bỏ trước.</li></ul></div>
+<div><h4>Ít view, theo nhóm</h4><ul><li>Ít view: <span class="m">n_i \le 4</span> trên 7 camera; thường đứng ở rìa vùng nhìn chung.</li><li>Theo nhóm: nối hai người cách nhau ≤ 1 m (single linkage), bỏ trọn nhóm theo thứ tự ngẫu nhiên tới khi đủ K_t.</li></ul></div>
+</div></div>
+<div class="note"><p><b>Cần nhớ.</b> Các ngưỡng 0.25, 417 px, 4 view là trung vị trên tập train của WILDTRACK. Mọi protocol non-random bỏ đúng K_t người, nên biến số duy nhất là ai bị bỏ.</p></div>
+<div class="exs" data-part="2"></div>
+<label class="secdone"><input type="checkbox" data-sec="p2"> Đã ôn xong Phần 2</label>
+</div></section>
+
+<section class="band" id="p3"><div class="wrap">
+<h2>Phần 3. Hình học camera, BEV và 5 detector</h2>
+<p class="lead">Mọi detector chiếu đặc trưng ảnh của từng camera xuống một lưới BEV chung trên mặt đất, gộp lại, rồi dự đoán heatmap. Calibration là thông tin duy nhất cho phép đặt đặc trưng từ nhiều view vào cùng một vị trí mặt đất (tr. 18).</p>
+<p class="src">Ba công thức pinhole, K và homography dưới đây là kiến thức nền, report không viết thành phương trình có đánh số. Report chỉ có Eq. (18) cho tham số ngoại và mô tả K, D bằng lời (Appendix A.5, tr. 57); homography được mô tả bằng lời ở phần MVDet (tr. 19).</p>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Mô hình camera pinhole</strong><span class="src">Kiến thức nền · gần nhất: Eq. (18), tr. 57</span></div>
+<div class="eq">s \begin{bmatrix} u \\ v \\ 1 \end{bmatrix} = K\,[R \mid t] \begin{bmatrix} X \\ Y \\ Z \\ 1 \end{bmatrix} = P \begin{bmatrix} X \\ Y \\ Z \\ 1 \end{bmatrix}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">(X,Y,Z)</span>: điểm 3D trong hệ thế giới; <span class="m">(u,v)</span>: pixel; <span class="m">s</span>: hệ số tỷ lệ.</li><li><span class="m">R, t</span>: tham số ngoại (tư thế camera). Mọi camera chung một hệ thế giới.</li><li><span class="m">P = K[R\mid t]</span>: ma trận chiếu 3 × 4.</li></ul></div>
+<div><h4>Trực quan</h4><ul><li>Mọi điểm trên cùng tia qua tâm camera rơi vào cùng một pixel: phép chiếu mất độ sâu. Một camera không biết người đứng xa hay gần, nhiều camera thì biết.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Ma trận nội K</strong><span class="src">Kiến thức nền · K, D mô tả ở tr. 57</span></div>
+<div class="eq">K = \begin{bmatrix} f_x & \gamma & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">f_x, f_y</span>: tiêu cự (pixel). Tăng f thì ảnh "zoom" vào.</li><li><span class="m">(c_x, c_y)</span>: điểm chính, gần tâm ảnh. <span class="m">\gamma</span>: skew, thường 0.</li></ul></div>
+<div><h4>Ghi chú</h4><ul><li>K chỉ phụ thuộc camera và ống kính. Méo ống kính được khử riêng trước khi chiếu theo công thức trên.</li><li>WaveTrack: K ước lượng từ 50 ảnh ChArUco tốt nhất mỗi camera; R, t từ ≥ 4 mốc trên sàn bằng PnP + RANSAC (tr. 17, 57).</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Homography mặt đất</strong><span class="src">Kiến thức nền · mô tả bằng lời ở tr. 19</span></div>
+<div class="eq">s \begin{bmatrix} u \\ v \\ 1 \end{bmatrix} = \underbrace{K\,[\,r_1 \;\; r_2 \;\; t\,]}_{H} \begin{bmatrix} X \\ Y \\ 1 \end{bmatrix}</div>
+<div class="parts">
+<div><h4>Vì sao có</h4><ul><li>Với điểm trên mặt đất Z = 0, cột <span class="m">r_3</span> nhân 0 và biến mất, còn lại ma trận 3 × 3 khả nghịch H.</li><li><span class="m">H^{-1}</span> đưa pixel về vị trí mặt đất. Dùng để warp feature map lên BEV (MVDet) và chiếu điểm chân thành pseudo label (Phần 6).</li></ul></div>
+<div><h4>Giới hạn</h4><ul><li>Chỉ đúng cho điểm trên mặt đất. Đầu người (~1.7 m) bị chiếu lệch dọc theo tia nhìn, tạo "bóng" kéo dài.</li><li>SHOT dùng nhiều homography ở nhiều độ cao; MVDeTr dùng deformable attention.</li></ul></div>
+</div></div>
+
+<h3>Lưới BEV (tr. 24, 26)</h3>
+<ul>
+<li>Vùng đánh giá chia thành <span class="m">H_g \times W_g</span> ô cạnh c. Chỉ số ô = (vị trí − gốc) / c. WILDTRACK: 12 × 36 m với c = 2.5 cm cho 480 × 1440.</li>
+<li><b>Vì sao BEV 2D mà không 3D:</b> vị trí mặt đất đủ cho đếm, mật độ, khoảng cách; nhãn 3D đắt hơn nhiều; BEV là không gian mét chung, đánh giá được bằng ngưỡng khoảng cách.</li>
+<li><b>Vì sao nhiều view chống che khuất:</b> mỗi camera nhìn theo tia khác. Một vị trí WILDTRACK được trung bình 3.74 camera thấy.</li>
+</ul>
+
+<h3>Năm detector (Table 6, tr. 19)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Detector</th><th>Cách dựng và gộp BEV</th><th>Loss BEV</th></tr></thead>
+<tbody>
+<tr><td>MVDet</td><td>Một homography mặt đất, ghép các map đã warp cùng coordinate map, gộp bằng convolution. Baseline tham chiếu</td><td>MSE</td></tr>
+<tr><td>SHOT</td><td>Chồng homography ở nhiều độ cao, học độ cao phù hợp</td><td>MSE</td></tr>
+<tr><td>MVDeTr</td><td>Shadow transformer, deformable attention</td><td>Gaussian focal</td></tr>
+<tr><td>EarlyBird</td><td>Gộp sớm trong BEV, dùng chung cho detection và tracking</td><td>Gaussian focal</td></tr>
+<tr><td>TrackTacular</td><td>Nâng đặc trưng lên BEV (bản perspective transformation), có thông tin thời gian</td><td>Gaussian focal</td></tr>
+</tbody></table></div>
+<p>Lý do chọn: có code công khai để tái lập đúng cấu hình gốc, phủ cả hai họ loss và nhiều kiểu gộp view. Mục tiêu là chứng minh thay đổi ở mức loss chuyển được qua nhiều detector, không phải xếp hạng kiến trúc (tr. 19).</p>
+<figure><img src="img/fig08.webp" alt="Sơ đồ tổng quan: các view qua detector ra heatmap BEV, song song YOLO tạo pseudo label, train bằng AABL và PL" loading="lazy" width="1280" height="755">
+<figcaption><b>Figure 9, tr. 28.</b> Tổng quan phương pháp. Các view đồng bộ đi qua detector đa view để ra heatmap BEV. Song song, YOLO đóng băng tạo detection trên ảnh, được chiếu xuống mặt đất và rasterise thành Gaussian, gộp bằng max theo pixel. Heatmap được train bằng L_AABL và L_pseudo. Mũi tên liền: đường detector; mũi tên đứt: đường pseudo label.</figcaption></figure>
+<div class="exs" data-part="3"></div>
+<label class="secdone"><input type="checkbox" data-sec="p3"> Đã ôn xong Phần 3</label>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+<h2>Phần 4. Target Gaussian và loss gốc: vì sao thiếu nhãn gây hại</h2>
+<p class="lead">Cả MSE và Gaussian focal đều phạt một dự đoán đúng tại người không có nhãn. Focal còn coi người đó là một trong những negative khó nhất, nên phạt càng nặng (tr. 21, 27).</p>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Target Gaussian</strong><span class="src">Eq. (2), tr. 26</span></div>
+<div class="eq">g_{g_j}(i) = \exp\!\left( -\frac{\lVert x_i - g_j \rVert^2}{2\sigma^2} \right)</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">x_i</span>: tọa độ mặt đất của ô i; <span class="m">g_j</span>: vị trí người j có nhãn.</li><li><span class="m">\sigma</span>: dung sai không gian. Bằng 1 tại tâm, giảm dần ra xa.</li><li>Nhiều người: cộng hoặc lấy max tùy detector. Khi cộng, target có thể vượt 1 (tr. 30).</li></ul></div>
+<div><h4>Vì sao, và khi đổi σ</h4><ul><li>Một người chỉ là một điểm; target một ô dương quá thưa. Gaussian cho lệch nhẹ vẫn được "điểm một phần".</li><li>σ lớn: target mập, dễ học, định vị kém sắc, hai người gần nhau dễ dính. σ nhỏ: đỉnh sắc, khó học.</li></ul></div>
+</div>
+<div class="ctrls" style="width:min(100%,640px)">
+<div><label for="gs">σ (m) <output id="ogs"></output></label><input id="gs" type="range" min="0.05" max="0.5" step="0.01" value="0.2"></div>
+<div><label for="gt">τ_pos <output id="ogt"></output></label><input id="gt" type="range" min="0.01" max="0.5" step="0.01" value="0.1"></div>
+</div>
+<svg id="gsvg" width="100%" height="170" role="img" aria-label="Mặt cắt Gaussian theo khoảng cách"></svg>
+<p id="gout" class="mute"></p>
+</div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Loss gốc trên target thiếu</strong><span class="src">Eq. (4)–(6), tr. 27</span></div>
+<div class="eq">Y_t^{\mathrm{part}} = \mathcal{T}(\mathcal{G}_t^{\mathrm{obs}}), \qquad \mathcal{L}_{\mathrm{base}} = \sum_{t \in \mathcal{D}_{\mathrm{train}}} \ell_b\big( \hat{Y}_t, Y_t^{\mathrm{part}} \big), \qquad Y^{\mathrm{part}}_{t,i} \approx 0,\;\; Y^{\mathrm{full}}_{t,i} \gt 0</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">\mathcal{T}</span>: toán tử đặt Gaussian tại vị trí có nhãn. Nhãn thiếu đi vào mô hình đúng ở bước này.</li><li><span class="m">\ell_b</span>: loss gốc của detector b (MSE hoặc focal).</li></ul></div>
+<div><h4>Ý nghĩa</h4><ul><li>Tại người thiếu nhãn, target là 0 trong khi đáp án đúng lớn hơn 0. Mọi response đúng ở đó bị phạt như nền: nguồn gốc toán học của false-negative supervision.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>MSE: MVDet, SHOT</strong><span class="src">b<sub>MSE</sub> trong Eq. (8) và Z<sub>MSE</sub> = |Ω|, tr. 29, 32</span></div>
+<div class="eq">\mathcal{L}_{\mathrm{MSE}} = \frac{1}{|\Omega|} \sum_{i \in \Omega} (q_i - y_i)^2</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">q_i</span>: response thô, không sigmoid. <span class="m">|\Omega|</span>: tổng số ô.</li><li>Mỗi ô bị kéo về đúng target, dù dương hay nền.</li></ul></div>
+<div><h4>Khi thiếu nhãn</h4><ul><li>q ≈ 1 tại người không nhãn tốn (1 − 0)² = 1, ngang bỏ sót hẳn một người có nhãn.</li><li>Gradient 2(q − y) &gt; 0 đẩy q xuống.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>BCE và focal loss</strong><span class="src">Kiến thức nền · report chỉ viết bản Gaussian focal, Eq. (10), tr. 30</span></div>
+<div class="eq">\mathcal{L}_{\mathrm{BCE}} = -\frac{1}{|\Omega|} \sum_{i \in \Omega} \big[ y_i \log p_i + (1 - y_i) \log(1 - p_i) \big], \qquad \mathcal{L}_{\mathrm{FL}} = -(1 - p_t)^{\gamma} \log p_t,\;\; p_t = \begin{cases} p_i, & y_i = 1 \\ 1 - p_i, & y_i = 0 \end{cases}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">p_i = \sigma(z_i)</span>: xác suất sau sigmoid.</li><li><span class="m">(1-p_t)^{\gamma}</span>: giảm trọng số ô đã phân loại đúng. γ = 0 trở về BCE.</li></ul></div>
+<div><h4>Vì sao cần</h4><ul><li>Lưới BEV có hàng trăm nghìn ô nhưng chỉ vài chục người: BCE bị negative dễ chi phối. Focal dồn trọng số vào ô khó.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Gaussian focal loss: MVDeTr, EarlyBird, TrackTacular</strong><span class="src">Eq. (10), tr. 30</span></div>
+<div class="eq">b_{\mathrm{FL}}(p_i, y_i) = \begin{cases} -(1 - p_i)^{\gamma} \log p_i, & y_i = 1 \\ -(1 - y_i)^{\delta}\, p_i^{\gamma} \log(1 - p_i), & y_i \lt 1 \end{cases}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li>Nhánh dương: chỉ tâm Gaussian (y = 1) là positive.</li><li>Nhánh âm: <span class="m">p_i^{\gamma}</span> làm nặng ô nền có p cao. <span class="m">(1-y_i)^{\delta}</span> giảm phạt ở "vai" Gaussian gần người; δ lớn thì vùng quanh người được phạt nhẹ hơn.</li><li>Chuẩn hóa: chia cho số tâm dương, không chia |Ω|.</li></ul></div>
+<div><h4>Khi thiếu nhãn</h4><ul><li>Người không nhãn có y ≈ 0 nên <span class="m">(1-y)^{\delta} \approx 1</span>, không được giảm.</li><li><span class="m">-\log(1-p) \to \infty</span> khi p → 1: người được phát hiện tự tin thành negative khó nhất. Focal không phân biệt được negative khó thật với người không có nhãn (tr. 21).</li></ul></div>
+</div></div>
+<div class="note"><p><b>Cần nhớ.</b> MVDeTr với loss gốc về 0.0% MODA ở 45% và 60% thiếu nhãn trên WILDTRACK (Table 10, tr. 40). Precision của loss gốc vẫn rất cao (thường trên 98%) trong khi recall rơi về mức MODA: lỗi chủ yếu là bỏ sót, đúng dấu hiệu của false-negative supervision (tr. 40).</p></div>
+<div class="exs" data-part="4"></div>
+<label class="secdone"><input type="checkbox" data-sec="p4"> Đã ôn xong Phần 4</label>
+</div></section>
+
+<section class="band" id="p5"><div class="wrap">
+<h2>Phần 5. AABL: đổi phạt thành khuyến khích ở ô mơ hồ</h2>
+<p class="lead">AABL tìm những ô không có nhãn hỗ trợ nhưng mô hình dự đoán tự tin. Ở đó, loss nền được thay bằng mục tiêu "là người" nhân β; mọi ô khác giữ loss gốc. Riêng AABL đã cải thiện MODA ở 30/30 cấu hình (tr. 41).</p>
+<div class="two">
+<figure><img src="img/fig07.webp" alt="Target thiếu và heatmap dự đoán, đánh dấu người bị bỏ có response mạnh và yếu" loading="lazy" width="1281" height="677">
+<figcaption><b>Figure 8, tr. 27.</b> Response BEV tại các nhãn bị xóa. Vòng đỏ đứt: vị trí bị xóa trong target. Trên heatmap dự đoán, có chỗ response mạnh (vòng xanh) và chỗ yếu (vòng vàng). Response mạnh là cơ sở cho AABL; response yếu là lý do cần thêm PL.</figcaption></figure>
+<figure><img src="img/fig10.webp" alt="Lưu đồ phân vùng một ô BEV thành positive, ambiguous, negative" loading="lazy" width="903" height="700">
+<figcaption><b>Figure 11, tr. 30.</b> Phân vùng một ô BEV. Có nhãn hỗ trợ: positive, giữ loss gốc. Không có: nếu response tự tin (qua stop-gradient) thì ambiguous, loss nền được thay bằng mục tiêu "là người" nhân β; còn lại negative, giữ loss gốc. Với focal, q_i thay bằng p_i.</figcaption></figure>
+</div>
+<h3>Nguồn gốc: BRL (tr. 21, 28)</h3>
+<p>BRL (Background Recalibration Loss) hiệu chỉnh lại loss ở vùng nền mà detector đang tự tin, dựa vào độ chồng lấn bounding box. Heatmap BEV không có box, nên AABL chuyển nguyên lý sang heatmap dày đặc: nhãn quan sát xác định vùng dương, dự đoán của chính mô hình tách phần còn lại thành nền tin cậy và vùng mơ hồ. AABL <b>không bao giờ dùng nhãn bị thiếu</b>.</p>
+<p><b>Stop-gradient <span class="m">\mathrm{sg}[\cdot]</span>:</b> dự đoán dùng để phân vùng không được tối ưu; gradient chỉ chảy qua các số hạng loss. Mô hình không thể "lách" bằng cách đẩy ô sang vùng có loss dễ hơn.</p>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Phân vùng cho MSE</strong><span class="src">Eq. (7), tr. 29</span></div>
+<div class="eq">\begin{aligned} \Omega_{\mathrm{pos}}^{\mathrm{MSE}} &amp;= \{ i \in \Omega \mid y_i \ge \tau_{\mathrm{pos}} \} \\ \Omega_{\mathrm{conf}}^{\mathrm{MSE}} &amp;= \{ i \in \Omega \mid y_i \lt \tau_{\mathrm{pos}},\ \mathrm{sg}[q_i] \ge \tau_{\mathrm{conf}} \} \\ \Omega_{\mathrm{neg}}^{\mathrm{MSE}} &amp;= \{ i \in \Omega \mid y_i \lt \tau_{\mathrm{pos}},\ \mathrm{sg}[q_i] \lt \tau_{\mathrm{conf}} \} \end{aligned}</div>
+</div>
+<div class="eqcard">
+<div class="eqhead"><strong>AABL cho MSE: MVDet, SHOT</strong><span class="src">Eq. (8), tr. 29</span></div>
+<div class="eq">\begin{aligned} b_{\mathrm{MSE}}(q_i,y_i) &amp;= (q_i-y_i)^2, \qquad c_{\mathrm{MSE}}(q_i)=(1-q_i)^2,\\ \mathcal{L}_{\mathrm{AABL}}^{(\mathrm{MSE})} &amp;= \frac{1}{|\Omega|}\Bigg( \sum_{i\in\Omega_{\mathrm{pos}}^{\mathrm{MSE}}} b_{\mathrm{MSE}}(q_i,y_i) +\sum_{i\in\Omega_{\mathrm{neg}}^{\mathrm{MSE}}} b_{\mathrm{MSE}}(q_i,y_i) +\beta\sum_{i\in\Omega_{\mathrm{conf}}^{\mathrm{MSE}}} c_{\mathrm{MSE}}(q_i)\Bigg) \end{aligned}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li>Hai tổng đầu: giữ MSE gốc ở vùng dương và nền tin cậy.</li><li><span class="m">c_{\mathrm{MSE}} = (1-q_i)^2</span>: lấy response 1 làm mốc "là người"; thay vì kéo q về 0, kéo nhẹ q lên 1.</li><li><span class="m">1/|\Omega|</span>: giữ đúng chuẩn hóa của MVDet. Target &gt; 1 do Gaussian chồng nhau vẫn giữ MSE gốc.</li></ul></div>
+<div><h4>Gradient ở ô ambiguous (tr. 49)</h4><div class="eq" style="font-size:15px">\frac{\partial \mathcal{L}}{\partial q_i} = \frac{2\beta\,(q_i - 1)}{|\Omega|} \lt 0 \;\text{ khi } q_i \lt 1</div><ul><li>Gradient âm: descent tăng q. Loss gốc cho gradient dương, giảm q.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Phân vùng cho Gaussian focal</strong><span class="src">Eq. (9), tr. 30</span></div>
+<div class="eq">\begin{aligned} \Omega_{\mathrm{pos}}^{\mathrm{FL}} &amp;= \{i\in\Omega \mid y_i=1\},\\ \Omega_{\mathrm{conf}}^{\mathrm{FL}} &amp;= \{i\in\Omega \mid y_i\lt\tau_{\mathrm{pos}},\ \mathrm{sg}[p_i]\geq\tau_{\mathrm{conf}}\},\\ \Omega_{\mathrm{neg}}^{\mathrm{FL}} &amp;= \{i\in\Omega \mid y_i\lt 1\}\setminus\Omega_{\mathrm{conf}}^{\mathrm{FL}} \end{aligned}</div>
+</div>
+<div class="eqcard">
+<div class="eqhead"><strong>AABL cho Gaussian focal: MVDeTr, EarlyBird, TrackTacular</strong><span class="src">Eq. (11), (12), tr. 30–31</span></div>
+<div class="eq">c_{\mathrm{FL}}(p_i)=-(1-p_i)^{\gamma}\log p_i, \qquad \mathcal{L}_{\mathrm{AABL}}^{(\mathrm{FL})} =\frac{1}{\max(1,N_{\mathrm{ctr}})}\Bigg( \sum_{i\in\Omega_{\mathrm{pos}}^{\mathrm{FL}}} b_{\mathrm{FL}}(p_i,y_i) +\sum_{i\in\Omega_{\mathrm{neg}}^{\mathrm{FL}}} b_{\mathrm{FL}}(p_i,y_i) +\beta\sum_{i\in\Omega_{\mathrm{conf}}^{\mathrm{FL}}} c_{\mathrm{FL}}(p_i)\Bigg)</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">\Omega_{\mathrm{pos}}</span> chỉ gồm tâm (y = 1), đúng ngữ nghĩa Gaussian focal.</li><li>Chỉ ô có <span class="m">y \lt \tau_{\mathrm{pos}}</span> mới có thể thành ambiguous. Vai Gaussian (<span class="m">\tau_{\mathrm{pos}} \le y \lt 1</span>) giữ cơ chế giảm phạt <span class="m">(1-y)^{\delta}</span>.</li></ul></div>
+<div><h4>Ý nghĩa</h4><ul><li><span class="m">c_{\mathrm{FL}}</span> là nhánh dương của focal: ô mơ hồ được đối xử như một tâm người, nhân β nhỏ.</li><li><span class="m">N_{\mathrm{ctr}}</span>: số tâm có nhãn; <span class="m">\max(1,\cdot)</span> tránh chia 0. Tổng rỗng bằng 0.</li></ul></div>
+</div></div>
+
+<div class="panel" id="cell">
+<h3 style="margin-top:0">Tính chi tiết một ô</h3>
+<p class="src" style="margin-top:0">Bản số học của mô phỏng ở đầu trang: đặt target y và dự đoán của một ô, trang tính vùng, loss gốc, loss AABL và chiều gradient theo đúng Eq. (7)–(12).</p>
+<div class="seg" role="group" aria-label="Họ loss">
+<button id="famMSE" aria-pressed="true">MSE (MVDet, SHOT)</button>
+<button id="famFL" aria-pressed="false">Focal (MVDeTr, EarlyBird, TrackTacular)</button>
+</div>
+<div class="ctrls">
+<div><label for="ly">Target y <output id="oy"></output></label><input id="ly" type="range" min="0" max="1" step="0.01" value="0.02"></div>
+<div><label for="lq"><span id="pname">Response q</span> <output id="oq"></output></label><input id="lq" type="range" min="0.01" max="1.2" step="0.01" value="0.8"></div>
+<div><label for="ltp">τ_pos <output id="otp"></output></label><input id="ltp" type="range" min="0.01" max="0.5" step="0.01" value="0.1"></div>
+<div><label for="ltc">τ_conf <output id="otc"></output></label><input id="ltc" type="range" min="0" max="0.9" step="0.01" value="0.3"></div>
+<div><label for="lb">β <output id="ob"></output></label><input id="lb" type="range" min="0" max="1" step="0.01" value="0.1"></div>
+</div>
+<p>Vùng: <span class="tag" id="region">…</span> <span class="src" id="regwhy"></span></p>
+<div class="out">
+<div><b id="lorig">…</b><span>Loss gốc của ô</span></div>
+<div><b id="laabl">…</b><span>Loss AABL của ô</span></div>
+<div><b id="gorig">…</b><span>Gradient gốc</span></div>
+<div><b id="gaabl">…</b><span>Gradient AABL</span></div>
+</div>
+<svg id="labsvg" width="100%" height="220" role="img" aria-label="Loss của ô theo dự đoán, loss gốc và AABL"></svg>
+<p class="src">Đường xám: loss gốc. Đường đỏ: AABL. Vạch đứng: τ_conf. Chấm: dự đoán hiện tại. Gradient âm nghĩa là gradient descent sẽ tăng dự đoán. Loss tính cho một ô, chưa chia |Ω| hay N_ctr. Focal dùng γ = 2, δ = 4.</p>
+<div class="seg" role="group" aria-label="Mẫu có sẵn" style="margin-top:6px">
+<button data-preset="miss">Người thiếu nhãn</button>
+<button data-preset="bg">Nền thật</button>
+<button data-preset="pos">Tâm có nhãn</button>
+<button data-preset="shoulder">Vai Gaussian</button>
+</div>
+</div>
+
+<h3>Thay đổi tham số thì sao (Table 8, tr. 34; Appendix B, tr. 60)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tham số</th><th class="n">MSE</th><th class="n">Focal</th><th>Tăng lên</th><th>Giảm xuống</th></tr></thead>
+<tbody>
+<tr><td>τ_pos</td><td class="n">0.1</td><td class="n">0.1</td><td>Nhiều ô rìa Gaussian có thể thành ambiguous</td><td>Vùng dương mở rộng, ít ô có thể thành ambiguous</td></tr>
+<tr><td>τ_conf</td><td class="n">0.3</td><td class="n">0.4</td><td>Ít ô ambiguous, AABL tiến về loss gốc</td><td>Nhiều nền thành ambiguous, false positive tăng</td></tr>
+<tr><td>β</td><td class="n">0.1</td><td class="n">0.05</td><td>Kéo mạnh ô mơ hồ, dễ củng cố false positive tự tin</td><td>β = 0: bỏ qua ô mơ hồ</td></tr>
+</tbody></table></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Cách xử lý ô ambiguous, WILDTRACK 60%</th><th class="n">MVDet MODA</th><th class="n">MVDet Recall</th><th class="n">MVDeTr MODA</th><th class="n">MVDeTr Recall</th></tr></thead>
+<tbody>
+<tr><td><b>AABL (mục tiêu dương yếu)</b></td><td class="n"><b>81.50</b></td><td class="n"><b>84.70</b></td><td class="n"><b>76.10</b></td><td class="n"><b>78.70</b></td></tr>
+<tr><td>Bỏ qua ô mơ hồ (β = 0)</td><td class="n">73.21</td><td class="n">74.89</td><td class="n">64.71</td><td class="n">65.97</td></tr>
+<tr><td>Chỉ giảm trọng số nền (không mirror)</td><td class="n">66.18</td><td class="n">67.44</td><td class="n">25.11</td><td class="n">25.53</td></tr>
+</tbody></table></div>
+<p class="src">Table 24, tr. 60. Đây là bằng chứng rằng "kéo lên" tốt hơn "chỉ bỏ qua" hoặc "chỉ giảm phạt".</p>
+<div class="note"><p><b>Rủi ro chính của AABL:</b> củng cố false positive tự tin (Table 7, tr. 32). Với MVDeTr, hạ ngưỡng train xuống 0.3 làm recall tăng nhưng false positive áp đảo, MODA về 0 (tr. 46).</p></div>
+
+<h3>Kiểm chứng gradient (tr. 49)</h3>
+<p>Trên 8 frame WILDTRACK thiếu 60% nhãn, 126 tâm bị xóa: gradient âm tại <b>1</b> tâm với MSE nhãn thiếu, <b>78</b> tâm với AABL, <b>108</b> tâm với MSE nhãn đầy đủ. AABL xếp <b>95/126</b> tâm bị xóa vào vùng ambiguous, trong khi chỉ <b>21/298,929</b> ô nền thật bị xếp nhầm. 31 tâm còn lại có response quá yếu: đó là khoảng trống PL lấp vào.</p>
+<figure><img src="img/fig18.webp" alt="Ba biểu đồ gradient theo điểm BEV cho MSE nhãn thiếu, AABL beta 0.1, MSE nhãn đầy đủ" loading="lazy" width="1280" height="584">
+<figcaption><b>Figure 19, tr. 49.</b> Gradient tại điểm BEV cố định z của checkpoint MVDet (AABL + PL): (a) MSE nhãn thiếu, (b) AABL β = 0.1, (c) MSE nhãn đầy đủ. Vàng: tâm bị xóa; xanh: tâm giữ lại; đen: nền thật. Hàng dưới phóng to gradient của nền gần 0. Figure 20 (tr. 62) vẽ lại với β = 1 để thấy rõ hơn.</figcaption></figure>
+<div class="two">
+<figure><img src="img/fig09.webp" alt="Sơ đồ minh họa gradient từng ô BEV dưới loss gốc và loss đề xuất" loading="lazy" width="1280" height="523">
+<figcaption><b>Figure 10, tr. 29.</b> Sơ đồ minh họa cách loss đề xuất thay đổi giám sát các ô BEV: (a) loss gốc, (b) loss đề xuất, cùng các ô và cùng logit. Hình mang tính khái niệm, không vẽ theo một hàm loss cụ thể. Gradient dương ưu tiên logit thấp hơn, âm ưu tiên logit cao hơn. Viền đôi đánh dấu cùng một người không có nhãn ở cả hai panel: loss gốc đẩy logit xuống, loss đề xuất kéo lên.</figcaption></figure>
+<figure><img src="img/fig17.webp" alt="Phân vùng AABL của MVDet và MVDeTr ở 20, 45, 60 phần trăm trên hai dataset" loading="lazy" width="1211" height="943">
+<figcaption><b>Figure 18, tr. 48.</b> Vùng AABL của (a) MVDet và (b) MVDeTr ở 20%, 45%, 60% nhãn bị xóa. Xanh: nhãn quan sát; đỏ: ô mơ hồ; xám đậm: nền. Chấm nhỏ: tâm giữ lại; vòng vàng lớn: người bị xóa. Nhiều người bị xóa nằm trong vùng mơ hồ, nhưng ở 60% có người nằm ngoài.</figcaption></figure>
+</div>
+<div class="exs" data-part="5"></div>
+<label class="secdone"><input type="checkbox" data-sec="p5"> Đã ôn xong Phần 5</label>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+<h2>Phần 6. Pseudo label (PL): tâm người lấy từ YOLO đóng băng</h2>
+<p class="lead">AABL chỉ cứu được ô mà mô hình đã phản hồi mạnh. PL thêm giám sát dương độc lập với dự đoán BEV: detection của YOLO26s (pretrained COCO, đóng băng) được chiếu điểm chân xuống mặt đất, rasterise thành Gaussian, gộp bằng max (tr. 31, 34).</p>
+<figure><img src="img/fig11.webp" alt="Quy trình tạo pseudo label: detection, chiếu xuống mặt đất, gộp thành target và bản đồ tin cậy" loading="lazy" width="1281" height="442">
+<figcaption><b>Figure 12, tr. 31.</b> Tạo pseudo label. (a) Detection có s ≥ τ_det ở từng view, đáy giữa box là điểm chân. (b) Chiếu ngược xuống mặt đất và gắn vào tâm ô BEV; điểm rơi vào ô nhãn quan sát bị loại. (c) Pseudo target và (d) bản đồ tin cậy bằng max các Gaussian, σ_p = σ_gt. Hình chiếu lệch của cùng một người có thể tạo nhiều đỉnh.</figcaption></figure>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Pseudo target và bản đồ tin cậy</strong><span class="src">Eq. (13), tr. 31</span></div>
+<div class="eq">\widetilde{Y}_{t,i}=\max_{(\mathbf{c},s)\in\mathcal{P}_t}g_{\mathbf{c}}(i),\qquad \widetilde{W}_{t,i}=\max_{(\mathbf{c},s)\in\mathcal{P}_t}s\,g_{\mathbf{c}}(i),\qquad g_{\mathbf{c}}(i)=\exp\!\left(-\frac{\|\mathbf{x}_i-\mathbf{c}\|^2}{2\sigma_{\mathrm{p}}^2}\right)</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">\mathcal{P}_t</span>: tập điểm chân có điểm số s ≥ τ_det từ mọi view.</li><li><span class="m">\mathbf{c}</span>: tâm ô BEV chứa điểm chân (đã làm tròn). <span class="m">\sigma_{\mathrm{p}} = \sigma_{\mathrm{gt}}</span>.</li><li><span class="m">\widetilde{Y}</span>: target pseudo, đỉnh bằng 1. <span class="m">\widetilde{W}</span>: độ tin, nhân điểm số YOLO.</li></ul></div>
+<div><h4>Vì sao</h4><ul><li><b>Max thay vì cộng:</b> cùng một người thấy từ nhiều view không bị đếm chồng thành giá trị &gt; 1.</li><li><b>Loại điểm trùng ô nhãn quan sát:</b> tránh giám sát trùng lặp với GT; response tại các ô đó đặt 0.</li><li>Tính offline, độc lập với dự đoán BEV dùng cho AABL. Nguồn độc lập giúp tránh confirmation bias của self-training (tr. 22).</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Loss pseudo label</strong><span class="src">Eq. (14), tr. 32</span></div>
+<div class="eq">\mathcal{L}_{\mathrm{pseudo}}^{(k)} =\frac{1}{\widetilde{Z}_k} \sum_{i\in\Omega}\widetilde{W}_{t,i}\, b_k(\hat y_i,\widetilde{Y}_{t,i}), \qquad \widetilde{Z}_{\mathrm{MSE}}=|\Omega|,\quad \widetilde{Z}_{\mathrm{FL}}= \max(1,|\{i\in\Omega\mid\widetilde{Y}_{t,i}=1\}|)</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">b_k</span>: loss gốc của họ k (MSE với <span class="m">\hat y = q</span>, focal với <span class="m">\hat y = p</span>).</li><li><span class="m">\widetilde{W}</span>: mỗi ô đóng góp theo độ tin của YOLO; ô xa mọi pseudo point có trọng số ≈ 0.</li><li>Focal chuẩn hóa theo số đỉnh pseudo riêng biệt; tâm chung nhiều nguồn tính là một.</li></ul></div>
+<div><h4>Rủi ro</h4><ul><li>YOLO bỏ sót, đặt lệch, hoặc phát hiện sai sẽ tạo đỉnh dương giả (Table 7, tr. 32).</li><li>Điểm chân chỉ đúng khi chân chạm đất và box không bị cắt; người bị che phần dưới sẽ chiếu lệch.</li></ul></div>
+</div></div>
+
+<div class="eqcard">
+<div class="eqhead"><strong>Loss tổng</strong><span class="src">Eq. (15), tr. 32</span></div>
+<div class="eq">\mathcal{L}_{\mathrm{BEV}}^{(k)} =\mathcal{L}_{\mathrm{AABL}}^{(k)} +\lambda_{\mathrm{pseudo}}\,\mathcal{L}_{\mathrm{pseudo}}^{(k)}</div>
+<div class="parts">
+<div><h4>Thành phần</h4><ul><li><span class="m">\lambda_{\mathrm{pseudo}} = 0.1</span>, <span class="m">\tau_{\mathrm{det}} = 0.5</span> (Table 8, tr. 34).</li><li>Bản PL-only: loss gốc trên <span class="m">Y^{\mathrm{part}}</span> thay cho AABL.</li></ul></div>
+<div><h4>Khi đổi tham số (tr. 61)</h4><ul><li>τ_det = 0.5 cho F1 pseudo label cao nhất: 55.46 (WILDTRACK), 66.38 (MultiviewX). τ_det = 0.8: precision cao nhưng recall chỉ 28.51.</li><li>λ = 1.0: MVDet về <b>0.0</b> MODA ở 45% và 60% (precision 48.5 và 45.0). λ = 0.1 tốt nhất cho cả MVDet và MVDeTr.</li></ul></div>
+</div></div>
+
+<div class="scroll"><table class="stack">
+<thead><tr><th></th><th>AABL</th><th>PL</th></tr></thead>
+<tbody>
+<tr><td>Tác động lên</td><td>Giám sát âm ở ô mơ hồ</td><td>Giám sát dương tại tâm pseudo chưa có nhãn</td></tr>
+<tr><td>Nguồn thông tin</td><td>Dự đoán của chính detector</td><td>Detector ảnh đóng băng</td></tr>
+<tr><td>Tín hiệu</td><td>Target người yếu ở ô mơ hồ</td><td>Heatmap có trọng số theo độ tin</td></tr>
+<tr><td>Rủi ro chính</td><td>Củng cố false positive tự tin</td><td>Detection ảnh bị sót, lệch, sai</td></tr>
+<tr><td>Trọng số</td><td>β</td><td>λ_pseudo</td></tr>
+</tbody></table></div>
+<p class="src">Table 7, tr. 32. PL thêm điểm trên AABL ở 27/30 cấu hình. PL-only hơn loss gốc ở 28/30 nhưng luôn thấp hơn AABL + PL ở cả 30/30: PL có ích nhưng không đủ một mình (tr. 42).</p>
+<div class="exs" data-part="6"></div>
+<label class="secdone"><input type="checkbox" data-sec="p6"> Đã ôn xong Phần 6</label>
+</div></section>
+
+<section class="band" id="p7"><div class="wrap">
+<h2>Phần 7. MODA, MODP, Precision, Recall</h2>
+<p class="lead">Ghép cặp dự đoán với GT trên mặt đất bằng thuật toán Hungarian, chỉ ghép khi khoảng cách dưới r = 0.5 m. Cặp ghép được là TP, dự đoán thừa là FP, GT không ghép là FN, cộng dồn trên mọi frame test (tr. 33).</p>
+<div class="eqcard">
+<div class="eqhead"><strong>Precision, Recall</strong><span class="src">Eq. (16), tr. 33</span></div>
+<div class="eq">\text{Precision} = \frac{TP}{TP + FP}, \qquad \text{Recall} = \frac{TP}{TP + FN}</div>
+<p class="src">Report không dùng F1 cho detector. F1 chỉ xuất hiện khi đánh giá chất lượng pseudo label 2D của YOLO (Table 25, tr. 61): F<sub>1</sub> = 2·Precision·Recall / (Precision + Recall).</p>
+</div>
+<div class="eqcard">
+<div class="eqhead"><strong>MODA và MODP</strong><span class="src">Eq. (17), tr. 33</span></div>
+<div class="eq">\text{MODA} = 1 - \frac{FP + FN}{N_{\text{gt}}}, \qquad \text{MODP} = \frac{\sum_{k \in TP} \left(1 - d_k / r\right)}{TP}, \qquad N_{\text{gt}} = TP + FN</div>
+<div class="parts">
+<div><h4>Ý nghĩa</h4><ul><li>MODA (chỉ số chính) phạt bỏ sót và báo nhầm như nhau; có thể âm khi lỗi vượt số người.</li><li>MODP đo độ chính xác vị trí của các cặp đã ghép, không quan tâm tìm được bao nhiêu. TP = 0 thì không xác định, báo cáo là 0.</li></ul></div>
+<div><h4>Dấu hiệu nhãn thiếu</h4><ul><li>Detector bị dạy triệt tiêu người giữ precision cao nhưng mất recall.</li><li>Viết lại được thành <span class="m">\text{MODA} = R\,(2 - 1/P)</span>: khi P ≈ 1, MODA ≈ Recall.</li></ul></div>
+</div></div>
+<div class="panel">
+<h3 style="margin-top:0">Máy tính metric</h3>
+<div class="ctrls">
+<div><label for="mn">N_gt (số người GT)</label><input id="mn" type="number" min="1" value="952"></div>
+<div><label for="mfp">FP</label><input id="mfp" type="number" min="0" value="30"></div>
+<div><label for="mfn">FN</label><input id="mfn" type="number" min="0" value="71"></div>
+</div>
+<div class="out" id="mout"></div>
+<p class="src">Mẫu: N_gt = 952 (số người trong 40 frame test WILDTRACK, tr. 46), FN = 71 (MVDeTr random drop60, Figure 17), FP = 30 là giả định để luyện tập.</p>
+</div>
+<div class="exs" data-part="7"></div>
+<label class="secdone"><input type="checkbox" data-sec="p7"> Đã ôn xong Phần 7</label>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+<h2>Phần 8. Kết quả: AABL là nguồn cải thiện chính, PL bổ sung</h2>
+<p class="lead">AABL + PL hơn loss gốc ở cả 30 cấu hình (5 detector × 2 dataset × 3 tỷ lệ), và khoảng cách tăng theo tỷ lệ thiếu nhãn. Recall tăng ở mọi cấu hình; precision giảm thường dưới 4 điểm (tr. 41).</p>
+<div class="panel">
+<div class="seg" role="group" aria-label="Dataset" id="rds"></div>
+<div class="seg" role="group" aria-label="Tỷ lệ thiếu" id="rrate" style="margin-left:8px"></div>
+<div class="seg" role="group" aria-label="Metric" id="rmet" style="margin-left:8px;margin-top:8px"></div>
+<div class="bars" id="rbars"></div>
+<p class="legend">Thanh đỏ: giá trị cao nhất của detector đó. Vạch đen đứng: nhãn đầy đủ (Table 16, tr. 43; WaveTrack Table 21, tr. 59). Nguồn: <span id="rsrc"></span>.</p>
+</div>
+<div class="two">
+<figure><img src="img/fig14.webp" alt="Biểu đồ cột MODA của 4 objective cho 5 detector ở 3 tỷ lệ trên hai dataset" loading="lazy" width="1280" height="1308">
+<figcaption><b>Figure 15, tr. 44.</b> MODA của loss gốc, + PL, + AABL, + AABL + PL cho 5 detector ở 20%, 45%, 60% nhãn bị xóa; (a) WILDTRACK, (b) MultiviewX.</figcaption></figure>
+<div>
+<figure><img src="img/fig15.webp" alt="So sánh MODA nhãn đầy đủ với AABL cộng PL ở ba tỷ lệ" loading="lazy" width="1280" height="560">
+<figcaption><b>Figure 16, tr. 45.</b> MODA nhãn đầy đủ so với AABL + PL ở 20%, 45%, 60%. Ở 20%, AABL + PL cách nhãn đầy đủ không quá 2.1 điểm ở cả 10 cặp detector–dataset.</figcaption></figure>
+<div class="note"><p><b>So với UMPD:</b> ở 45% thiếu nhãn trên WILDTRACK, cả 5 detector với AABL + PL đạt 86.3–89.0% MODA, đều hơn 76.6% của UMPD không giám sát. AABL một mình cũng đạt 84.7–88.0% (tr. 42).</p></div>
+</div>
+</div>
+
+<h3>Robustness: bỏ nhãn không ngẫu nhiên (Table 17, tr. 45)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>AABL + PL, WILDTRACK 60%</th><th class="n">Random</th><th class="n">Group</th><th class="n">Few views</th><th class="n">Occluded</th><th class="n">Small bbox</th></tr></thead>
+<tbody>
+<tr><td>MVDeTr</td><td class="n">85.9</td><td class="n"><b>89.3</b></td><td class="n">82.8</td><td class="n">62.2</td><td class="n">60.6</td></tr>
+<tr><td>MVDet</td><td class="n"><b>83.0</b></td><td class="n">80.9</td><td class="n">71.6</td><td class="n">43.2</td><td class="n">40.0</td></tr>
+</tbody></table></div>
+<ul>
+<li>Bỏ theo nhóm: coi là tương đương random (+3.4 MVDeTr, −2.1 MVDet, chỉ 1 run).</li>
+<li>Occluded và small bbox giảm 23.7–43.0 điểm. Lý do là nhãn bị bỏ dồn theo vùng: tỷ lệ annotation nằm trong ô 1 m bị bỏ trên 80% là 1% (random), 0.6% (group), 18% (occluded), 43% (few views), 43% (small bbox) (tr. 45).</li>
+<li>71% (occluded) và 95% (small bbox) người bị sót vẫn có điểm 0.1–0.4: bị triệt tiêu chứ không phải không thấy. Đây là giới hạn của AABL, vì response dưới τ_conf = 0.4 vẫn bị giám sát như nền (tr. 46).</li>
+<li>Hạn chế: không có baseline loss gốc cho non-random; chỉ MVDeTr, MVDet, WILDTRACK, 60% (tr. 46).</li>
+</ul>
+<figure><img src="img/fig16.webp" alt="Phân bố không gian của detection MVDeTr dưới 5 kiểu bỏ nhãn, nền đỏ là tỷ lệ bỏ cục bộ" loading="lazy" width="1280" height="1048" style="width:min(100%,900px)">
+<figcaption><b>Figure 17, tr. 46.</b> Phân bố không gian detection test của MVDeTr (AABL + PL, ngưỡng 0.4) dưới random, group, few-view, occluded, small-bbox. Xanh: phát hiện; cam: sót. Nền đỏ: tỷ lệ nhãn train bị bỏ trong ô 1 m. Số sót: 71, 40, 140, 321, 338 trên 952.</figcaption></figure>
+
+<h3>Robustness: bỏ cả frame (Table 18, tr. 47)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>WILDTRACK, loại 72/360 frame</th><th class="n">+20% trong frame còn lại</th><th class="n">+60% trong frame còn lại</th></tr></thead>
+<tbody>
+<tr><td>MVDet, loss gốc</td><td class="n">81.0</td><td class="n">31.5</td></tr>
+<tr><td>MVDet, AABL + PL</td><td class="n"><b>86.7</b></td><td class="n"><b>70.0</b></td></tr>
+<tr><td>MVDeTr, loss gốc</td><td class="n">44.2</td><td class="n">0.0</td></tr>
+<tr><td>MVDeTr, AABL + PL</td><td class="n"><b>89.5</b></td><td class="n"><b>88.8</b></td></tr>
+</tbody></table></div>
+<p>Report ghi: 72 frame bị loại không đóng góp loss cho cả hai objective, và cả hai train trên cùng 288 frame (tr. 47). MVDeTr gần như không bị ảnh hưởng khi tăng từ 20% lên 60% (89.5 → 88.8).</p>
+<div class="exs" data-part="8"></div>
+<label class="secdone"><input type="checkbox" data-sec="p8"> Đã ôn xong Phần 8</label>
+</div></section>
+
+<section class="band" id="p9"><div class="wrap">
+<h2>Phần 9. Phản biện: câu hỏi, câu trả lời và các điểm phải sửa trước</h2>
+<p class="lead">Mỗi câu trả lời nên dưới 60 giây: một câu kết luận, một con số kèm trang, một giới hạn tự nhận. Bấm vào thẻ để xem gợi ý.</p>
+<div class="note">
+<p><b>Kiểm tra lại trước buổi bảo vệ.</b> Các điểm dưới đây đối chiếu từ log thật, hội đồng có thể hỏi:</p>
+<p>1. Table 20 (tr. 59), MVDet + AABL + PL trên WaveTrack: log server cho drop 45% = 92.8 và drop 60% = 94.2, nhưng report ghi ngược lại (94.2 và 92.8, cả 4 metric đổi chỗ).</p>
+<p>2. Các run WaveTrack trên server có <code>pseudo_loss_weight: 0.0</code>, trong khi Table 8 ghi λ_pseudo = 0.1. Cần xác nhận các bảng WILDTRACK và MultiviewX có dùng đúng 0.1 không.</p>
+<p>3. Mỗi cấu hình chỉ chạy 1 seed (tr. 14, 51). Các chênh lệch nhỏ (ví dụ 1–2 điểm) không nên diễn giải như xu hướng.</p>
+<p>4. Câu "no removed pedestrian stands within 1 m of an annotated one" (tr. 26) chỉ đúng khi lấy trọn nhóm vừa khít quota; khi phải tách nhóm thì không đúng tuyệt đối.</p>
+</div>
+<div class="seg" role="group" aria-label="Lọc theo thầy" id="qf"></div>
+<div class="flash" id="flash"></div>
+<p class="src">Hồ sơ hội đồng lấy từ file AGENTS.md của dự án: thầy Huy (ứng dụng), thầy Trung (bản chất bài toán), thầy Hà Anh (tìm lỗ hổng), thầy Đức (chặt chẽ), thầy Ngữ (thẳng thắn, logic).</p>
+<h3>Hạn chế report tự nêu (tr. 14, 50–51)</h3>
+<ul>
+<li>Nhãn thiếu là mô phỏng; người gán nhãn thật có thể bỏ sót theo cách khác (thời gian, mệt mỏi, công cụ).</li>
+<li>Chỉ thử 20%, 45%, 60%.</li>
+<li>Dataset nhỏ, mỗi dataset một cảnh.</li>
+<li>Hiệu quả PL phụ thuộc chất lượng pseudo label; pipeline hiện tại cố ý đơn giản.</li>
+<li>Một seed duy nhất.</li>
+</ul>
+<h3>Demo (tr. 36–39)</h3>
+<div class="two">
+<figure><img src="img/fig12.webp" alt="Luồng chạy demo: khởi động một lần, vòng lặp suy luận mỗi frame" loading="lazy" width="1280" height="606"><figcaption><b>Figure 13, tr. 36.</b> Luồng chạy demo. Bước 1–3 chạy một lần (chọn dataset, nạp calibration, dựng TensorRT FP16); bước 4–9 lặp mỗi frame.</figcaption></figure>
+<figure><img src="img/fig13.webp" alt="Dashboard demo với bản đồ mặt bằng ở giữa và 5 view camera xung quanh" loading="lazy" width="1280" height="677"><figcaption><b>Figure 14, tr. 39.</b> Dashboard khi phát WaveTrack: bản đồ mặt bằng, 5 camera, ROI, điểm cam là người phát hiện. Số FPS và GPU chỉ minh họa, không phải kết quả đánh giá.</figcaption></figure>
+</div>
+<ul>
+<li>Ảnh 960 × 544, backbone ResNet-18, chiếu lên lưới BEV 5 cm, gộp bằng mean và max qua các camera thấy ô đó (nên tắt camera vẫn chạy được), head dilated conv (tr. 37–38).</li>
+<li>Giải mã: cực đại cục bộ có điểm ≥ 0.4, tinh chỉnh dưới ô, bỏ đỉnh cách đỉnh mạnh hơn dưới 0.3 m, tối đa 20 detection (tr. 38).</li>
+<li>Box: hình trụ r = 0.25 m, h = 1.8 m chiếu vào từng view (tr. 38).</li>
+</ul>
+<label class="secdone"><input type="checkbox" data-sec="p9"> Đã ôn xong Phần 9</label>
+</div></section>
+
+</main>
+
+<footer class="band"><div class="wrap">
+<p class="src">Trang tự lưu tiến độ ôn trong trình duyệt này. Đáp án bài tập được tính tay từ công thức của report; các con số kết quả lấy nguyên từ bảng có ghi số trang.</p>
+<button class="btn" id="reset">Xóa tiến độ</button>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const f=(x,d=3)=>Number.isFinite(x)?(Math.abs(x)>=1e4||(Math.abs(x)<1e-3&&x!==0)?x.toExponential(2):x.toFixed(d)):'–';
+
+/* math */
+const tex=()=>{if(!window.katex)return;for(const el of $$('.eq'))try{katex.render(el.textContent,el,{displayMode:true,throwOnError:false})}catch(e){}
+for(const el of $$('.m'))try{katex.render(el.textContent,el,{displayMode:false,throwOnError:false})}catch(e){}};
+tex();
+
+/* nav */
+const secs=[['p1','Bài toán'],['p2','Dataset, protocol'],['p3','Camera, BEV'],['p4','Loss gốc'],['p5','AABL'],['p6','Pseudo label'],['p7','Metric'],['p8','Kết quả'],['p9','Phản biện']];
+$('#nav').innerHTML=`<a href="#lab">AABL trong 1 phút</a>`+secs.map(([id,t],i)=>`<a href="#${id}" id="n-${id}">Phần ${i+1}. ${t}</a>`).join('');
+
+/* storage */
+const KEY='aip491-review';let st={secs:{},ex:{}};
+try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}prog()};
+
+/* AABL lab */
+const L={fam:'MSE',y:.02,q:.8,tp:.1,tc:.3,b:.1};const G=2,D=4,eps=1e-6;
+const clampP=p=>Math.min(Math.max(p,eps),1-eps);
+function cell(fam,y,x,tp,tc,b){
+ if(fam==='MSE'){const reg=y>=tp?'pos':(x>=tc?'conf':'neg');
+  const orig=(x-y)**2,go=2*(x-y);const aabl=reg==='conf'?b*(1-x)**2:orig,ga=reg==='conf'?-2*b*(1-x):go;return{reg,orig,aabl,go,ga}}
+ const p=clampP(x);const isC=y>=1-1e-9;const reg=isC?'pos':(y<tp&&p>=tc?'conf':'neg');
+ const bf=isC?-((1-p)**G)*Math.log(p):-((1-y)**D)*(p**G)*Math.log(1-p);
+ // gradient wrt logit z: dp/dz=p(1-p)
+ const gpos=-((1-p)**G)*(1/p)+G*(1-p)**(G-1)*Math.log(p);
+ const gneg=(1-y)**D*(-G*p**(G-1)*Math.log(1-p)+p**G/(1-p));
+ const go=(isC?gpos:gneg)*p*(1-p);
+ const c=-((1-p)**G)*Math.log(p);const ga=reg==='conf'?b*gpos*p*(1-p):go;
+ return{reg,orig:bf,aabl:reg==='conf'?b*c:bf,go,ga}}
+const svgNS='http://www.w3.org/2000/svg';
+function drawLab(){
+ const svg=$('#labsvg');const W=svg.clientWidth||600,H=220,pl=46,pr=12,pt=12,pb=30;
+ const xmax=L.fam==='MSE'?1.2:0.99,xmin=L.fam==='MSE'?0:0.01;const N=160;const xs=[...Array(N)].map((_,i)=>xmin+(xmax-xmin)*i/(N-1));
+ const o=xs.map(x=>cell(L.fam,L.y,x,L.tp,L.tc,L.b));let ymax=Math.max(...o.map(r=>Math.max(r.orig,r.aabl)));ymax=Math.min(Math.max(ymax,.05),L.fam==='MSE'?1.5:3);
+ const X=x=>pl+(x-xmin)/(xmax-xmin)*(W-pl-pr),Y=v=>pt+(1-Math.min(v,ymax)/ymax)*(H-pt-pb);
+ const path=k=>o.map((r,i)=>`${i?'L':'M'}${X(xs[i]).toFixed(1)},${Y(r[k]).toFixed(1)}`).join('');
+ const cur=cell(L.fam,L.y,L.q,L.tp,L.tc,L.b);
+ const ticks=[0,.25,.5,.75,1].filter(t=>t>=xmin-1e-9&&t<=xmax);
+ svg.innerHTML=`<line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>`+
+ ticks.map(t=>`<text x="${X(t)}" y="${H-10}" text-anchor="middle">${t}</text>`).join('')+
+ `<text x="${pl-6}" y="${pt+8}" text-anchor="end">${f(ymax,2)}</text><text x="${pl-6}" y="${H-pb}" text-anchor="end">0</text>`+
+ `<text x="${W-pr}" y="${H-10}" text-anchor="end">${L.fam==='MSE'?'q':'p'}</text>`+
+ (L.y<L.tp?`<line x1="${X(L.tc)}" x2="${X(L.tc)}" y1="${pt}" y2="${H-pb}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${X(L.tc)+4}" y="${pt+10}">τ_conf</text>`:'')+
+ `<path d="${path('orig')}" fill="none" stroke="var(--mute)" stroke-width="2"/>`+
+ `<path d="${path('aabl')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`+
+ `<circle cx="${X(L.q)}" cy="${Y(cur.aabl)}" r="6" fill="var(--red)"/><circle cx="${X(L.q)}" cy="${Y(cur.orig)}" r="4" fill="var(--mute)"/>`}
+const names={pos:['Positive','có nhãn hỗ trợ, giữ loss gốc'],conf:['Ambiguous','không nhãn hỗ trợ, dự đoán tự tin: thay bằng β · c(·)'],neg:['Negative','nền tin cậy, giữ loss gốc']};
+function lab(){
+ $('#oy').textContent=f(L.y,2);$('#oq').textContent=f(L.q,2);$('#otp').textContent=f(L.tp,2);$('#otc').textContent=f(L.tc,2);$('#ob').textContent=f(L.b,2);
+ $('#pname').textContent=L.fam==='MSE'?'Response q':'Xác suất p';
+ const r=cell(L.fam,L.y,L.q,L.tp,L.tc,L.b);const rg=$('#region');rg.textContent=names[r.reg][0];rg.className='tag'+(r.reg==='conf'?' amb':'');$('#regwhy').textContent=names[r.reg][1];
+ $('#lorig').textContent=f(r.orig,4);$('#laabl').textContent=f(r.aabl,4);
+ const sg=v=>`${f(v,4)} ${v<0?'(kéo lên)':v>0?'(đẩy xuống)':''}`;$('#gorig').textContent=sg(r.go);$('#gaabl').textContent=sg(r.ga);
+ drawLab()}
+const bindR=(id,k)=>{const el=$(id);el.value=L[k];el.addEventListener('input',()=>{L[k]=+el.value;lab()})};
+bindR('#ly','y');bindR('#lq','q');bindR('#ltp','tp');bindR('#ltc','tc');bindR('#lb','b');
+const setFam=fam=>{L.fam=fam;$('#famMSE').setAttribute('aria-pressed',fam==='MSE');$('#famFL').setAttribute('aria-pressed',fam==='FL');
+ const q=$('#lq');q.max=fam==='MSE'?1.2:0.99;if(fam==='MSE'){L.tc=.3;L.b=.1}else{L.tc=.4;L.b=.05;L.q=Math.min(L.q,.99)}
+ $('#ltc').value=L.tc;$('#lb').value=L.b;q.value=L.q;lab()};
+$('#famMSE').addEventListener('click',()=>setFam('MSE'));$('#famFL').addEventListener('click',()=>setFam('FL'));
+const presets={miss:{y:.02,q:.8},bg:{y:0,q:.1},pos:{y:1,q:.7},shoulder:{y:.3,q:.8}};
+for(const b of $$('[data-preset]'))b.addEventListener('click',()=>{Object.assign(L,presets[b.dataset.preset]);if(L.fam==='FL')L.q=Math.min(L.q,.99);$('#ly').value=L.y;$('#lq').value=L.q;lab()});
+const ro=new ResizeObserver(()=>{drawLab();drawG()});ro.observe($('#labsvg'));
+
+/* Gaussian */
+function drawG(){
+ const s=+$('#gs').value,t=+$('#gt').value;$('#ogs').textContent=s.toFixed(2);$('#ogt').textContent=t.toFixed(2);
+ const svg=$('#gsvg');const W=svg.clientWidth||600,H=170,pl=36,pr=12,pt=10,pb=28,dmax=1;
+ const X=d=>pl+(d+dmax)/(2*dmax)*(W-pl-pr),Y=v=>pt+(1-v)*(H-pt-pb);
+ const pts=[...Array(201)].map((_,i)=>{const d=-dmax+2*dmax*i/200;return`${i?'L':'M'}${X(d).toFixed(1)},${Y(Math.exp(-(d*d)/(2*s*s))).toFixed(1)}`}).join('');
+ const r=s*Math.sqrt(2*Math.log(1/t));
+ svg.innerHTML=`<rect x="${X(-r)}" y="${pt}" width="${X(r)-X(-r)}" height="${H-pt-pb}" fill="var(--redsoft)"/>`+
+ `<line x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${W-pr}" y="${Y(t)-4}" text-anchor="end">τ_pos</text>`+
+ `<path d="${pts}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`+
+ [-1,-.5,0,.5,1].map(d=>`<text x="${X(d)}" y="${H-8}" text-anchor="middle">${d} m</text>`).join('')+`<text x="${pl-4}" y="${Y(1)+4}" text-anchor="end">1</text>`;
+ $('#gout').textContent=`Ô có y ≥ τ_pos nằm trong bán kính r = σ·√(2 ln(1/τ_pos)) = ${r.toFixed(3)} m quanh tâm (vùng tô). Ngoài bán kính đó, ô không có nhãn hỗ trợ và có thể thành ambiguous nếu dự đoán tự tin.`}
+$('#gs').addEventListener('input',drawG);$('#gt').addEventListener('input',drawG);
+
+/* AABL in one minute: a BEV slice with A (labelled), B (missing label), C (false evidence) */
+const AB={step:1,qB:.8,qC:.35,tc:.3,b:.1,tp:.1};
+const ABN=60,ABDX=.125,ABX={A:1.5,B:4.0,C:6.3};
+const gk=(x,c,s)=>Math.exp(-((x-c)**2)/(2*s*s));
+function abCells(){
+ const cells=[];
+ for(let i=0;i<ABN;i++){const x=(i+.5)*ABDX;
+  let y=gk(x,ABX.A,.3);if(y<1e-3)y=0;
+  const q=.92*gk(x,ABX.A,.35)+AB.qB*gk(x,ABX.B,.35)+AB.qC*gk(x,ABX.C,.3)+.03+.015*Math.sin(i*1.7);
+  const reg=y>=AB.tp?'pos':(q>=AB.tc?'conf':'neg');
+  const go=2*(q-y),ga=reg==='conf'?-2*AB.b*(1-q):go;
+  cells.push({x,y,q,reg,go,ga})}
+ return cells}
+const abIdx=k=>Math.floor(ABX[k]/ABDX);
+function drawAB(){
+ const svg=$('#aabsvg');if(!svg)return;const W=svg.clientWidth||700,H=316;
+ const lm=W<520?58:124,rm=8,cw=(W-lm-rm)/ABN,X=i=>lm+i*cw,cells=abCells(),st=AB.step;
+ const T={y0:34,h:46},P={y0:98,h:78},S={y0:190,h:16},Ar={base:262,h:46};
+ const dim=on=>on?1:.14;let o='';
+ const lab=(y,t1,t2)=>`<text x="4" y="${y}" style="font-weight:600;fill:var(--ink)">${t1}</text>`+(t2?`<text x="4" y="${y+14}">${t2}</text>`:'');
+ const wide=W>=520;
+ o+=lab(T.y0+16,'Nhãn y',wide?'(target)':'');o+=lab(P.y0+16,'Dự đoán q',wide?'của mô hình':'');
+ o+=lab(S.y0+12,'Vùng',wide?(st===1?'(loss gốc)':'(AABL)'):'');o+=lab(Ar.base-4,'Hướng',wide?'bị đẩy':'');
+ for(const k of ['A','B','C']){const cx=X(abIdx(k))+cw/2,txt={A:'A · có nhãn',B:'B · thiếu nhãn',C:'C · vật nhầm'}[k];
+  o+=`<line x1="${cx}" x2="${cx}" y1="22" y2="${Ar.base+Ar.h}" stroke="var(--line)" stroke-dasharray="2 4"/>`;
+  o+=`<text x="${cx}" y="14" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${wide?txt:k}</text>`}
+ // target bars
+ o+=`<line x1="${lm}" x2="${W-rm}" y1="${T.y0+T.h}" y2="${T.y0+T.h}" stroke="var(--line)"/>`;
+ cells.forEach((c,i)=>{if(c.y>0)o+=`<rect x="${X(i)+.5}" y="${T.y0+T.h*(1-c.y)}" width="${Math.max(cw-1,1)}" height="${T.h*c.y}" fill="var(--mute)" opacity=".55"/>`});
+ o+=`<text x="${X(abIdx('B'))+cw/2}" y="${T.y0+T.h-6}" text-anchor="middle">không có nhãn</text>`;
+ // prediction
+ const Yq=v=>P.y0+P.h*(1-Math.min(v,1.1)/1.1);
+ o+=`<line x1="${lm}" x2="${W-rm}" y1="${P.y0+P.h}" y2="${P.y0+P.h}" stroke="var(--line)"/>`;
+ if(st>=2)cells.forEach((c,i)=>{if(c.reg==='conf')o+=`<rect x="${X(i)}" y="${P.y0}" width="${cw}" height="${P.h}" fill="var(--redsoft)"/>`});
+ o+=`<line x1="${lm}" x2="${W-rm}" y1="${Yq(AB.tc)}" y2="${Yq(AB.tc)}" stroke="var(--red)" stroke-dasharray="5 4" opacity="${dim(st>=2)}"/>`;
+ o+=`<text x="${W-rm}" y="${Yq(AB.tc)-4}" text-anchor="end" opacity="${dim(st>=2)}" style="fill:var(--red)">τ_conf = ${AB.tc.toFixed(2)}</text>`;
+ o+=`<path d="${cells.map((c,i)=>`${i?'L':'M'}${(X(i)+cw/2).toFixed(1)},${Yq(c.q).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+ // region strip
+ cells.forEach((c,i)=>{const r=st===1&&c.reg==='conf'?'neg':c.reg;const f={pos:'var(--rule)',conf:'var(--red)',neg:'var(--soft)'}[r];
+  o+=`<rect x="${X(i)}" y="${S.y0}" width="${cw}" height="${S.h}" fill="${f}" stroke="var(--bg)" stroke-width=".5"/>`});
+ // arrows
+ o+=`<line x1="${lm}" x2="${W-rm}" y1="${Ar.base}" y2="${Ar.base}" stroke="var(--line)"/>`;
+ const arrow=(i,g,style)=>{const m=Math.abs(g);if(m<.002)return'';const L=Math.max(3,Ar.h*Math.sqrt(Math.min(m,2)/2));const up=g<0;const cx=X(i)+cw/2,y1=up?Ar.base-L:Ar.base+L,hw=Math.min(cw*.42,5);
+  const col=style==='ghost'?'var(--mute)':(up?'var(--ok)':'var(--ink)');const dash=style==='ghost'?' stroke-dasharray="2 2"':'';const op=style==='ghost'?' opacity=".7"':'';
+  return`<g${op}><line x1="${cx}" x2="${cx}" y1="${Ar.base}" y2="${up?y1+hw:y1-hw}" stroke="${col}" stroke-width="${Math.max(1.2,Math.min(cw*.3,2.5))}"${dash}/><path d="M${cx-hw},${up?y1+hw:y1-hw}L${cx+hw},${up?y1+hw:y1-hw}L${cx},${y1}Z" fill="${style==='ghost'?'none':col}" stroke="${col}"${dash}/></g>`};
+ if(st===1)cells.forEach((c,i)=>{o+=arrow(i,c.go,'solid')});
+ if(st===2)o+=`<text x="${lm+(W-lm-rm)/2}" y="${Ar.base+4}" text-anchor="middle">Bước 3 sẽ vẽ hướng bị đẩy theo AABL</text>`;
+ if(st===3)cells.forEach((c,i)=>{if(c.reg==='conf')o+=arrow(i,c.go,'ghost');o+=arrow(i,c.ga,'solid')});
+ svg.innerHTML=o;
+ // caption
+ const B=cells[abIdx('B')],C=cells[abIdx('C')],A=cells[abIdx('A')];const n=v=>v.toFixed(2);
+ const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(3);const sgd=v=>sg(v)+(v>.002?' ▼':v<-.002?' ▲':'');
+ const capt={
+  1:`<b>Bước 1, vấn đề.</b> Mô hình thấy cả A và B (đường dự đoán có hai đỉnh), nhưng nhãn chỉ có A. Loss gốc coi mọi ô không nhãn là nền, nên tại B nó <b>đẩy dự đoán xuống</b> với gradient ${sg(B.go)}: mô hình đang bị dạy bỏ qua B. Đây là false-negative supervision (Eq. (6), tr. 27).`,
+  2:`<b>Bước 2, chia vùng.</b> AABL chỉ dùng nhãn có sẵn và dự đoán hiện tại, không cần biết ai bị thiếu nhãn. Ô có nhãn hỗ trợ (y ≥ τ_pos) là <b>dương</b>; ô không nhãn mà q ≥ τ_conf là <b>mơ hồ</b> (đỏ); còn lại là <b>nền</b>. Hiện có ${cells.filter(c=>c.reg==='conf').length} ô mơ hồ. Dự đoán dùng để chia vùng đi qua stop-gradient nên mô hình không "lách" được.`,
+  3:`<b>Bước 3, AABL sửa.</b> Ở ô mơ hồ, phạt nền (q − 0)² được thay bằng β(1 − q)², tức kéo nhẹ về phía "là người". `+(B.reg==='conf'?`Tại tâm B, gradient đổi từ ${sg(B.go)} (đẩy xuống) thành ${sg(B.ga)} (kéo lên). `:`B có q = ${n(B.q)} &lt; τ_conf nên AABL vẫn coi là nền và đẩy xuống; cần PL (Phần 6). `)+`Vùng dương và nền giữ nguyên loss gốc.`+(AB.b===0?' Với β = 0, ô mơ hồ chỉ bị bỏ qua, không được kéo lên (Table 24: MVDet 73.21 so với 81.50).':'')};
+ $('#abcap').innerHTML=capt[st];
+ // cards
+ const name={pos:'dương',conf:'mơ hồ',neg:'nền'};
+ const card=(k,c,t)=>{const r=st===1&&c.reg==='conf'?'neg':c.reg;const cls={pos:'pos',conf:'amb',neg:'neg'}[r];
+  return`<div><h4>${k} <span class="chip ${cls}">${name[r]}</span></h4><p class="num" style="margin:2px 0">q = ${n(c.q)}, y = ${n(c.y)} · gốc ${sgd(c.go)}${st===3?` · AABL ${sgd(c.ga)}`:''}</p><p style="margin:2px 0">${t}</p></div>`};
+ const tA='Có nhãn và dự đoán đã gần đúng: gradient gần 0, loss gốc giữ nguyên.';
+ const tB=B.reg==='conf'?(st===3?'Đổi chiều: được kéo lên thay vì bị dìm.':st===2?'Không nhãn nhưng mô hình tự tin: bị nghi là người thiếu nhãn.':'Bị loss gốc đẩy xuống như nền.'):'Dự đoán quá yếu, AABL không nhận ra. PL bổ sung chỗ này.';
+ const tC=C.reg==='conf'?(st===1?'Bị phạt như nền, đúng vì C không phải người.':'Rủi ro: vật nhầm vượt τ_conf nên cũng bị kéo lên. Tăng τ_conf để loại.'):'Dưới τ_conf nên vẫn bị phạt như nền, đúng.';
+ $('#abcards').innerHTML=card('A · có nhãn',A,tA)+card('B · thiếu nhãn',B,tB)+card('C · vật nhầm',C,tC);
+ for(const [id,k] of [['#oabqB','qB'],['#oabqC','qC'],['#oabtc','tc'],['#oabb','b']])$(id).textContent=AB[k].toFixed(2)}
+for(const [id,k] of [['#abqB','qB'],['#abqC','qC'],['#abtc','tc'],['#abb','b']]){const el=$(id);el.addEventListener('input',()=>{AB[k]=+el.value;drawAB()})}
+for(const b of $$('#abstep button'))b.addEventListener('click',()=>{AB.step=+b.dataset.s;for(const x of $$('#abstep button'))x.setAttribute('aria-pressed',x===b);drawAB()});
+new ResizeObserver(drawAB).observe($('#aabsvg'));
+
+/* quota */
+const quota=()=>{const m=Math.max(0,Math.round(+$('#qm').value||0)),r=(+$('#qr').value||0)/100;const k=Math.max(0,Math.min(Math.round(m*r),m));
+ $('#qout').textContent=`K_t = round(${m} × ${r.toFixed(2)}) = round(${(m*r).toFixed(2)}) = ${k}. Giữ lại ${m-k} người có nhãn, ${k} người thành "nền" dưới loss gốc.`};
+$('#qm').addEventListener('input',quota);$('#qr').addEventListener('input',quota);
+
+/* metrics */
+const met=()=>{const n=+$('#mn').value||0,fp=+$('#mfp').value||0,fn=+$('#mfn').value||0,tp=n-fn;
+ const P=tp/(tp+fp),R=tp/n,F=2*P*R/(P+R),M=1-(fp+fn)/n;
+ const c=[['MODA',M],['Precision',P],['Recall',R],['F1',F],['R·(2 − 1/P)',R*(2-1/P)]];
+ $('#mout').innerHTML=`<div><b>${tp}</b><span>TP = N_gt − FN</span></div>`+c.map(([k,v])=>`<div><b>${Number.isFinite(v)?(v*100).toFixed(1)+'%':'–'}</b><span>${k}</span></div>`).join('')};
+for(const id of['#mn','#mfp','#mfn'])$(id).addEventListener('input',met);
+
+/* results: [MODA,MODP,P,R] per rate 20/45/60 */
+const DET=['MVDet','SHOT','MVDeTr','EarlyBird','TrackTacular'];
+const R={
+wildtrack:{src:'Table 10, 12, 14 (tr. 40–43), Table 16',full:[[88.2,75.7,94.7,93.6],[92.1,76.2,96.3,95.8],[91.9,82.0,97.1,94.7],[90.5,81.7,94.4,96.2],[90.8,80.7,96.0,94.8]],
+ orig:[[[81.0,73.2,96.1,84.5],[59.2,73.3,99.0,59.9],[22.7,74.1,98.6,23.0]],[[84.7,75.5,98.3,86.1],[26.9,76.9,100,26.9],[4.9,59.0,100,4.9]],[[17.1,84.2,98.8,17.3],[0,0,0,0],[0,0,0,0]],[[85.7,81.7,95.7,89.7],[57.9,82.6,98.2,58.9],[31.8,82.2,98.7,32.2]],[[68.7,79.9,98.8,69.5],[45.5,83.5,98.9,46.0],[8.1,83.1,97.4,8.3]]],
+ pl:[[[85.3,74.0,95.4,89.6],[73.5,74.1,97.2,75.7],[63.4,75.1,98.4,64.5]],[[83.2,76.2,98.1,84.9],[34.2,77.9,99.7,34.3],[5.7,69.7,100,5.7]],[[60.9,82.2,98.8,61.7],[15.0,83.0,100,15.0],[4.9,85.3,100,4.9]],[[85.6,81.4,93.4,92.1],[67.3,81.8,96.4,70.0],[60.3,82.3,97.7,61.8]],[[82.8,75.9,98.5,84.0],[46.3,81.7,98.9,46.8],[27.2,73.8,98.5,27.6]]],
+ aabl:[[[88.6,74.4,94.4,94.1],[84.7,74.6,96.5,87.8],[81.5,74.5,96.4,84.7]],[[89.6,76.5,95.8,93.7],[86.6,75.7,97.0,89.3],[66.7,74.1,98.6,67.6]],[[89.4,81.7,93.6,96.0],[88.0,81.8,95.2,92.6],[76.1,82.2,96.8,78.7]],[[88.6,81.1,93.9,94.7],[86.0,82.2,95.6,90.2],[76.3,82.4,97.1,78.6]],[[90.1,74.3,96.6,93.4],[85.6,80.8,96.8,88.6],[82.1,82.4,98.4,83.5]]],
+ both:[[[87.5,75.6,93.7,93.8],[87.3,73.7,95.1,92.0],[84.2,73.9,94.2,89.8]],[[90.4,76.1,96.3,94.0],[86.3,76.0,96.4,89.7],[75.6,74.0,97.0,78.0]],[[89.8,81.4,93.4,96.6],[88.9,81.4,94.2,94.7],[86.2,82.0,94.1,92.0]],[[89.7,81.9,93.7,96.2],[88.9,82.3,96.6,92.1],[86.3,82.3,97.4,88.8]],[[90.8,78.5,94.8,96.0],[89.0,80.5,96.3,92.5],[87.5,80.6,97.8,89.5]]]},
+multiviewx:{src:'Table 11, 13, 15 (tr. 40–43), Table 16',full:[[82.9,79.7,97.4,85.1],[89.4,82.2,97.0,92.2],[93.4,91.7,99.1,94.3],[94.9,91.1,98.9,96.0],[95.9,88.7,99.4,96.5]],
+ orig:[[[68.7,77.8,99.0,69.4],[30.8,77.8,98.7,31.2],[11.1,76.6,100,11.1]],[[80.7,81.2,98.0,82.3],[51.0,80.2,99.4,51.3],[20.0,80.3,99.7,20.1]],[[60.1,92.4,100,60.1],[2.8,92.9,100,2.8],[0,0,0,0]],[[89.9,90.8,99.1,90.8],[68.5,90.4,99.5,68.9],[57.6,91.5,99.8,57.7]],[[83.8,86.5,99.5,84.2],[58.1,88.8,99.8,58.2],[23.8,82.6,100,23.8]]],
+ pl:[[[74.8,78.8,97.5,76.8],[60.2,77.1,99.1,60.8],[46.5,78.4,99.7,46.6]],[[84.8,81.4,98.7,85.9],[55.8,81.1,99.9,55.9],[35.1,80.7,100,35.1]],[[90.8,91.8,99.9,90.9],[67.7,93.0,100,67.7],[37.3,93.2,100,37.3]],[[93.4,91.1,99.2,94.2],[83.5,91.0,99.1,84.3],[70.1,91.2,99.7,70.3]],[[88.6,82.8,99.7,88.8],[63.1,87.8,99.7,63.3],[42.0,89.0,99.8,42.1]]],
+ aabl:[[[79.2,78.7,97.1,81.5],[68.7,79.0,98.7,69.6],[55.5,77.4,97.6,56.9]],[[88.3,82.9,96.3,91.8],[83.5,82.3,97.9,85.3],[76.0,81.6,98.8,76.9]],[[92.6,91.3,98.1,94.5],[91.9,91.4,98.4,93.4],[88.8,91.1,98.8,90.0]],[[94.4,91.2,98.8,95.6],[91.4,90.9,99.3,92.0],[87.2,90.4,99.5,87.6]],[[94.6,88.4,99.6,94.9],[90.8,88.2,99.6,91.1],[89.1,87.5,99.3,89.7]]],
+ both:[[[80.9,79.1,96.5,83.9],[77.0,79.4,97.4,79.1],[71.4,77.9,97.9,73.0]],[[89.2,82.5,97.4,91.7],[85.3,82.4,98.3,86.8],[77.4,81.4,98.7,78.4]],[[93.2,91.2,98.1,95.1],[92.0,90.9,98.3,93.6],[91.3,90.4,98.7,92.5]],[[93.8,91.4,98.0,95.8],[92.4,90.6,98.8,93.5],[90.0,90.6,99.0,91.0]],[[95.2,83.1,99.1,96.1],[93.3,89.1,99.4,93.8],[90.2,89.1,99.4,90.8]]]},
+wavetrack:{src:'Table 20 và 21 (tr. 59); chỉ có loss gốc và AABL + PL',full:[[93.6,77.8,99.7,93.9],[97.5,79.7,99.3,98.2],[97.6,84.0,99.8,97.8],[98.6,84.2,99.6,99.0],[97.3,83.0,99.7,97.6]],
+ orig:[[[90.4,78.3,99.6,90.7],[53.8,76.1,99.8,53.9],[31.8,78.4,100,31.8]],[[94.1,80.1,99.7,94.4],[59.9,79.9,100,59.9],[20.7,82.0,100,20.7]],[[14.9,84.7,100,14.9],[0,0,0,0],[0,0,0,0]],[[86.2,83.2,99.8,86.4],[61.7,83.5,99.9,61.8],[45.2,84.2,100,45.2]],[[77.0,82.4,100,77.0],[36.3,83.4,100,36.3],[18.8,83.0,100,18.8]]],
+ both:[[[96.2,78.3,99.6,96.6],[94.2,79.3,99.6,94.6],[92.8,78.8,99.7,93.0]],[[97.6,80.4,99.3,98.2],[97.5,79.7,99.4,98.1],[96.2,80.0,99.4,96.7]],[[98.6,83.8,99.5,99.0],[97.9,83.4,99.6,98.3],[96.7,83.0,99.7,97.1]],[[98.0,84.0,99.5,98.5],[97.3,83.9,99.3,98.0],[94.2,83.6,99.7,94.5]],[[97.8,77.4,99.6,98.2],[95.8,82.7,99.9,95.8],[93.0,82.9,99.6,93.3]]]}};
+const OBJ=[['orig','Loss gốc'],['pl','+ PL'],['aabl','+ AABL'],['both','+ AABL + PL']];
+const MET=['MODA','MODP','Precision','Recall'];
+const RS={ds:'wildtrack',rate:2,met:0};
+const segs=(el,items,key)=>{$(el).innerHTML=items.map(([v,t])=>`<button data-v="${v}" aria-pressed="${RS[key]==v}">${t}</button>`).join('');
+ for(const b of $$(el+' button'))b.addEventListener('click',()=>{RS[key]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;for(const x of $$(el+' button'))x.setAttribute('aria-pressed',x===b);bars()})};
+segs('#rds',[['wildtrack','WILDTRACK'],['multiviewx','MultiviewX'],['wavetrack','WaveTrack']],'ds');
+segs('#rrate',[[0,'20%'],[1,'45%'],[2,'60%']],'rate');
+segs('#rmet',MET.map((m,i)=>[i,m]),'met');
+function bars(){const d=R[RS.ds];$('#rsrc').textContent=d.src;
+ $('#rbars').innerHTML=DET.map((name,j)=>{const vals=OBJ.filter(([k])=>d[k]).map(([k,t])=>[t,d[k][j][RS.rate][RS.met]]);const best=Math.max(...vals.map(v=>v[1]));const fv=d.full[j][RS.met];
+  return`<div class="det"><h4>${name}</h4>`+vals.map(([t,v])=>`<div class="row"><span>${t}</span><div class="track"><div class="fill${v===best?' best':''}" style="width:${Math.max(v,0)}%"></div><div class="full" style="left:${fv}%" title="Nhãn đầy đủ ${fv}"></div></div><b>${v.toFixed(1)}</b></div>`).join('')+`</div>`}).join('')}
+
+/* exercises */
+const EX={
+1:[['Viết một câu (dưới 30 từ) định nghĩa bài toán, đủ ba ý: đầu vào, đầu ra, điều kiện nhãn.','Ví dụ: "Từ ảnh đồng bộ của nhiều camera đã calibrate, dự đoán vị trí người trên mặt đất, khi mỗi frame train chỉ được gán nhãn một phần số người."'],
+ ['Hội đồng hỏi: "Sao không dùng semi-supervised cho xong?" Nêu điểm khác biệt quyết định.','Semi-supervised biết frame nào không có nhãn nên bỏ qua loss được. Ở partial supervision, mô hình không biết ô nào là người thiếu nhãn, nên loss gốc phạt nhầm họ như nền (tr. 12, 20).'],
+ ['Vì sao thiếu nhãn không chỉ là "ít dữ liệu dương hơn"?','Người thiếu nhãn có target 0 nhưng vẫn hiện trong ảnh. Loss gốc chủ động phạt response đúng tại đó, tức là dạy mô hình triệt tiêu họ: false-negative supervision (Eq. (6), tr. 27).']],
+2:[['M_t = 9. Tính K_t với ρ = 20%, 45%, 60%.','round(1.8) = 2; round(4.05) = 4; round(5.4) = 5.'],
+ ['WILDTRACK per-frame: 360 frame train, loại 20%, bỏ 60% người ở frame còn lại, giả sử 20 người mỗi frame. Ước lượng % nhãn còn dùng được; so với 2723/8566.','Loại 72, còn 288 frame. Mỗi frame bỏ 12, giữ 8. 288 × 8 / (360 × 20) = 2304 / 7200 = 32.0% số nhãn gốc. Lưu ý: 72 frame bị loại không đóng góp loss nào, khác với frame có nhãn thiếu (tr. 47).'],
+ ['Box người i [x 100–200, y 100–400]; người j gần camera hơn [x 150–260, y 50–350]; người k đứng xa hơn, box trùng hoàn toàn với i. Tính o_{i,c}. View thứ hai có o = 0.10: i có thuộc tập ưu tiên không?','Giao: x 150–200 (50), y 100–350 (250), diện tích 12,500. |B_i| = 100 × 300 = 30,000. o = 0.417 (người k bị bỏ qua vì đứng xa hơn). Trung bình (0.417 + 0.10)/2 = 0.258 ≥ 0.25: có.'],
+ ['A(0,0), B(0.8,0), C(1.7,0), D(5,5) mét, ρ = 60%. Chia nhóm theo 1 m, tính K_t. Thứ tự ngẫu nhiên [nhóm A, nhóm D]: có tránh được việc tách nhóm không?','A–B 0.8 m, B–C 0.9 m nên {A,B,C} là một nhóm (single linkage, dù A–C 1.7 m); {D} riêng. K_t = round(2.4) = 2. Nhóm ABC (3) lớn hơn 2 nên bỏ qua; lấy D (1), còn thiếu 1 nên phải tách ABC. Không có tổ hợp nhóm nguyên nào đúng bằng 2, nên không tránh được.']],
+3:[['f_x = f_y = 1000, c = (960, 540). Điểm trong hệ camera (1, 0.5, 10) m. Tính (u, v). Nếu Z_c = 20 thì sao?','u = 1000·1/10 + 960 = 1060; v = 1000·0.5/10 + 540 = 590. Z_c = 20: u = 1010, v = 565. Lùi xa gấp đôi thì độ lệch khỏi điểm chính giảm một nửa.'],
+ ['Kích thước lưới WaveTrack 7.82 × 6.02 m với c = 2.5 cm và c = 5 cm. Số ô giảm bao nhiêu lần?','Report ghi lưới nhãn 2.5 cm là 312 × 240 = 74,880 ô (tr. 24). Cùng vùng ở 5 cm còn khoảng 156 × 120 = 18,720 ô, giảm khoảng 4 lần (bình phương của 2). Lưới train thực tế là 141 × 177 = 24,957 ô vì thêm lề 0.5 m quanh vùng này (tr. 24).'],
+ ['Vì sao chiếu điểm chân bằng H⁻¹ cho vị trí đúng, còn chiếu điểm đầu thì sai?','H chỉ đúng cho điểm có Z = 0. Chân nằm trên mặt đất nên đúng. Đầu cao ~1.7 m: H⁻¹ coi nó như nằm trên đất, nên đẩy vị trí ra xa dọc theo tia nhìn, tạo "bóng".']],
+4:[['σ = 0.2 m. Tính Gaussian tại 0.2, 0.4, 0.6 m. Từ đâu giá trị dưới τ_pos = 0.1?','e^(−0.5) = 0.607; e^(−2) = 0.135; e^(−4.5) = 0.011. Dưới 0.1 từ d = 0.2·√(2 ln 10) = 0.429 m.'],
+ ['MSE, y = 0, q = 0.9. Tính loss ô và ∂L/∂q.','Loss = 0.81. Gradient = 2(0.9 − 0) = 1.8 &gt; 0: descent đẩy q xuống, tức triệt tiêu người đúng.'],
+ ['Gaussian focal γ = 2, δ = 4. Tính b_FL: (a) y = 0, p = 0.9; (b) y = 0, p = 0.01; (c) y = 1, p = 0.9; (d) y = 0.8, p = 0.5. (a) gấp bao nhiêu (b)?','(a) 0.81 × 2.303 = 1.865. (b) 0.0001 × 0.01005 = 1.0×10⁻⁶. (c) 0.01 × 0.105 = 0.00105. (d) 0.0016 × 0.25 × 0.693 = 0.000277. (a)/(b) ≈ 1.9 triệu lần: người không nhãn thành negative nặng nhất, nặng gấp ~1800 lần một tâm có nhãn dự đoán tốt.'],
+ ['Vì sao cùng tỷ lệ thiếu, focal (MVDeTr) sụp nặng hơn MSE (MVDet)?','MSE phạt người không nhãn tối đa ~1 mỗi ô. Focal nhân p^γ và −log(1−p) không bị chặn, lại chuẩn hóa theo số tâm có nhãn (ít khi thiếu nhiều), nên tổng phạt người không nhãn áp đảo tín hiệu dương. MVDeTr về 0.0% ở 45% và 60% (tr. 40).']],
+5:[['AABL MSE (τ_pos 0.1, τ_conf 0.3, β 0.1). Xếp vùng và tính loss: (a) y 0.6, q 0.7; (b) y 0.02, q 0.8; (c) y 0, q 0.1; (d) y 0.05, q 0.25. So (b) với MSE gốc.','(a) positive: 0.01. (b) ambiguous: 0.1 × 0.2² = 0.004; MSE gốc (0.78)² = 0.608, lớn hơn ~150 lần. (c) negative: 0.01. (d) negative vì q &lt; 0.3: (0.2)² = 0.04. Thử lại bằng bộ thử ở đầu trang.'],
+ ['Ô (b): gradient dưới AABL và dưới MSE gốc?','AABL: −2β(1 − q) = −0.04 (kéo lên). Gốc: 2(0.8 − 0.02) = 1.56 (đẩy xuống). Ngược dấu: AABL đảo chiều giám sát tại người có khả năng thiếu nhãn.'],
+ ['AABL focal (τ_pos 0.1, τ_conf 0.4, β 0.05, γ 2, δ 4). Ô y = 0, p = 0.7: loss AABL và loss gốc. Ô vai y = 0.3, p = 0.8: có ambiguous không, loss?','Ô nền: ambiguous. AABL = 0.05 × 0.09 × 0.357 = 0.0016; gốc = 0.49 × 1.204 = 0.590. Ô vai: y = 0.3 ≥ τ_pos nên không thể ambiguous, giữ nhánh âm: 0.7⁴ × 0.64 × 1.609 = 0.247.'],
+ ['"Nếu τ_conf = 0 thì sao?"','Mọi ô không có nhãn đều thành ambiguous và bị kéo về "là người": cả nền bị đẩy lên, false positive bùng nổ. Report thấy hạ ngưỡng train của MVDeTr xuống 0.3 đã làm MODA về 0 (tr. 46).'],
+ ['Vì sao phân vùng dùng stop-gradient?','Phân vùng chỉ là quyết định cho ô nào dùng loss nào, dựa trên dự đoán hiện tại. Nếu cho gradient đi qua, mô hình có thể đổi dự đoán chỉ để chuyển ô sang vùng loss nhẹ hơn, thay vì học phát hiện người.']],
+6:[['Box YOLO [400, 200, 480, 560] (x1, y1, x2, y2). Điểm chân là gì?','((400 + 480)/2, 560) = (440, 560): đáy giữa box.'],
+ ['Hai điểm chân của cùng một người cách nhau 0.1 m, σ = 0.2 m, điểm số 0.9 và 0.6. Tại ô của điểm thứ nhất, tính Ỹ, W̃. Nếu cộng thay vì max thì sao?','g₂ = e^(−0.01/0.08) = 0.882. Ỹ = max(1, 0.882) = 1; W̃ = max(0.9, 0.6 × 0.882 = 0.529) = 0.9. Cộng sẽ ra 1.88 &gt; 1: đếm chồng một người.'],
+ ['Detection có điểm 0.45 có được dùng không? Vì sao chọn τ_det = 0.5?','Không, vì 0.45 &lt; 0.5. τ_det = 0.5 cho F1 pseudo label cao nhất (55.46 WILDTRACK, 66.38 MultiviewX, Table 25, tr. 61).'],
+ ['L_AABL = 0.002, L_pseudo = 0.01, λ = 0.1. Tính L_BEV. Vì sao λ = 1.0 làm MVDet về 0 MODA?','L_BEV = 0.002 + 0.001 = 0.003. Với λ = 1.0, lỗi của pseudo label (sai, lệch) chi phối loss: precision MVDet tụt còn 48.5% và 45.0%, MODA = 0.0 (Table 26, tr. 61).']],
+7:[['N_gt = 952, FN = 71, FP = 30. Tính TP, MODA, Precision, Recall.','TP = 881. MODA = 1 − 101/952 = 89.4%. P = 881/911 = 96.7%. R = 881/952 = 92.5%.'],
+ ['Ba cặp ghép cách GT 0.1, 0.2, 0.25 m, r = 0.5 m. Tính MODP.','(0.8 + 0.6 + 0.5)/3 = 0.633 = 63.3%.'],
+ ['N_gt = 100, FP = 80, FN = 40. MODA?','1 − 120/100 = −20%: MODA âm được.'],
+ ['Chứng minh MODA = R(2 − 1/P) và kiểm tra MVDet WILDTRACK 60% loss gốc (P 98.6, R 23.0).','FN/N = 1 − R; FP = TP(1/P − 1), TP/N = R nên FP/N = R(1/P − 1). MODA = 1 − (1 − R) − R(1/P − 1) = R(2 − 1/P). 0.230 × (2 − 1/0.986) = 0.2267 ≈ 22.7%, khớp Table 10.']],
+8:[['MVDet WILDTRACK 60%: gốc 22.7, PL 63.4, AABL 81.5, AABL + PL 84.2. Mỗi thành phần đóng góp bao nhiêu?','AABL một mình +58.8 điểm. PL một mình +40.7. PL thêm trên AABL +2.7. AABL là nguồn chính; PL bổ sung, nhất là ở tỷ lệ thiếu cao (TB +6.1 điểm ở 60%, tr. 42).'],
+ ['Với 45% thiếu trên WILDTRACK, detector nào thấp nhất và cao nhất với AABL + PL? Có hơn UMPD không?','Thấp nhất SHOT 86.3, cao nhất TrackTacular 89.0. Cả 5 hơn UMPD 76.6 (tr. 42).'],
+ ['Protocol non-random nào hại nhất và vì sao?','Small bbox (60.6 MVDeTr, 40.0 MVDet), rồi occluded. 43% annotation train nằm trong ô 1 m bị bỏ trên 80%, so với 1% của random: cả vùng bị học thành nền (tr. 45).'],
+ ['Table 18: MVDeTr loss gốc ở 60% có MODP = 0. Có nghĩa là mô hình định vị rất kém không?','Không. Không có detection nào vượt ngưỡng (TP = 0), MODP không xác định và được báo là 0 (tr. 33, 47). Không nói gì về độ chính xác vị trí.']]};
+for(const el of $$('.exs')){const p=el.dataset.part;el.innerHTML=`<h3>Bài tập Phần ${p}</h3>`+EX[p].map(([q,a],i)=>{const id=`e${p}-${i+1}`;
+ return`<div class="ex"><div class="q"><b>BT ${p}.${i+1}</b><div>${q}</div></div><details><summary>Xem đáp án</summary><div class="a">${a}</div></details><label class="chk"><input type="checkbox" data-ex="${id}"${st.ex[id]?' checked':''}> Đã làm</label></div>`}).join('')}
+for(const c of $$('[data-ex]'))c.addEventListener('change',()=>{st.ex[c.dataset.ex]=c.checked;save()});
+for(const c of $$('[data-sec]')){c.checked=!!st.secs[c.dataset.sec];c.addEventListener('change',()=>{st.secs[c.dataset.sec]=c.checked;save()})}
+function prog(){const n=Object.values(st.secs).filter(Boolean).length,e=Object.values(st.ex).filter(Boolean).length,tot=$$('[data-ex]').length;
+ $('#progbar').style.width=(n/9*100)+'%';$('#progtxt').textContent=`Đã ôn ${n}/9 phần, đã làm ${e}/${tot} bài tập.`;
+ for(const [id] of secs){const a=$('#n-'+id);if(a)a.classList.toggle('done',!!st.secs[id])}}
+$('#reset').addEventListener('click',()=>{st={secs:{},ex:{}};save();for(const c of $$('[data-ex],[data-sec]'))c.checked=false});
+
+/* defense cards */
+const QA=[
+['Huy','Ứng dụng thực tế là gì? Doanh nghiệp được lợi gì?','Giảm chi phí gán nhãn: chỉ cần gán một phần người mỗi frame. Ở 45% thiếu, cả 5 detector vẫn 86.3–89.0% MODA, gần nhãn đầy đủ và hơn hẳn UMPD 76.6% (tr. 42–44). Thay đổi chỉ ở loss, không đổi kiến trúc hay inference, nên áp vào hệ thống có sẵn mà không tốn thêm chi phí chạy.'],
+['Huy','Thêm YOLO có làm chậm hệ thống không?','Không lúc chạy. Pseudo label tạo offline một lần trước khi train; inference giữ nguyên detector gốc (tr. 31). Demo chạy TensorRT FP16, không có YOLO (tr. 36–38).'],
+['Huy','Nếu khách hàng gán nhãn bỏ sót kiểu khác thì sao?','Report đã thử 4 kiểu non-random (tr. 45–46). Bỏ theo nhóm và ít view vẫn ổn (82.8–89.3 MVDeTr); bỏ người bị che hoặc nhỏ thì giảm mạnh vì cả vùng bị thiếu nhãn. Khuyến nghị thực tế: phân bố việc bỏ nhãn đều theo không gian.'],
+['Trung','Cốt lõi của vấn đề là gì?','Không phải thiếu dữ liệu dương, mà là target sai: tại người thiếu nhãn Y_part ≈ 0 trong khi Y_full &gt; 0 (Eq. (6), tr. 27), nên loss gốc chủ động phạt response đúng. Gradient tại 126 tâm bị xóa: chỉ 1 tâm có gradient kéo lên với MSE nhãn thiếu, so với 108 với nhãn đầy đủ (tr. 49).'],
+['Trung','Vì sao không chỉ giảm trọng số nền hoặc bỏ qua ô mơ hồ?','Đã thử (Table 24, tr. 60). Ở WILDTRACK 60%, MVDet: AABL 81.50, bỏ qua (β = 0) 73.21, chỉ giảm trọng số nền 66.18. MVDeTr: 76.10, 64.71, 25.11. Kéo nhẹ lên tốt hơn chỉ ngừng phạt.'],
+['Trung','Sao không chỉ hạ ngưỡng detection của loss gốc cho xong?','Đã thử ở Appendix B (Table 22, tr. 60). MVDet WILDTRACK 60%: ngưỡng 0.4 (gốc) 22.7, ngưỡng 0.2 là 74.6, còn AABL + PL là 84.2. Trên MultiviewX 60%: ngưỡng 0.2 là 42.8, AABL + PL 71.4 (Table 23). Hạ ngưỡng chỉ nhặt lại một phần response đã bị dìm; AABL sửa từ gốc là không dìm chúng nữa.'],
+['Trung','AABL khác BRL gốc thế nào?','BRL xác định negative không chắc chắn bằng độ chồng box với đối tượng có nhãn. Heatmap BEV không có box và vị trí người thiếu không biết. AABL dùng nhãn quan sát cho vùng dương và response của chính mô hình (qua stop-gradient) để tách nền tin cậy và vùng mơ hồ (tr. 28–29).'],
+['Hà Anh','AABL dùng dự đoán của chính mô hình, vậy có tự củng cố lỗi không?','Có rủi ro, report nêu ở Table 7 (tr. 32). Giảm thiểu bằng: stop-gradient, β nhỏ (0.1 và 0.05), τ_conf cao vừa đủ. Bằng chứng: chỉ 21/298,929 ô nền thật bị xếp vào vùng mơ hồ, so với 95/126 tâm bị xóa (tr. 49). Hạ ngưỡng xuống 0.3 cho MVDeTr thì MODA về 0 (tr. 46), nên đây là giới hạn thật.'],
+['Hà Anh','Chỉ 1 seed thì kết luận có đáng tin không?','Kết luận chính dựa trên khoảng cách lớn và nhất quán: 30/30 cấu hình, chênh tới 58–88 điểm ở 60% (tr. 40–41), vượt xa nhiễu giữa các seed. Các chênh nhỏ như group so với random thì report tự coi là tương đương (tr. 46). Single seed được nêu ở hạn chế (tr. 51).'],
+['Hà Anh','Các ngưỡng τ được chọn thế nào, có tune trên test không?','Phải trả lời đúng sự thật theo Table 8 (tr. 34) và nhật ký tune của nhóm. Ngưỡng suy luận 0.15 ở tr. 46 report đã nói rõ là khám phá trên test nên chỉ mang tính chẩn đoán.'],
+['Hà Anh','Table 20 và log có khớp không?','Kiểm tra trước: log server MVDet + AABL + PL WaveTrack cho 45% = 92.8, 60% = 94.2, report ghi ngược. Nếu bị hỏi, thừa nhận lỗi chép số, đưa số đúng, và nói chênh 1.4 điểm giữa hai mức là nhỏ so với nhiễu có thể có của một seed duy nhất (tr. 14, 51).'],
+['Hà Anh','RQ2 hỏi về “modifying the training loss”. PL là pseudo label, sao lại tính là sửa loss?','PL được đưa vào dưới dạng một số hạng loss: L_BEV = L_AABL + λ_pseudo·L_pseudo (Eq. (15), tr. 32). Vì vậy “modified loss” là toàn bộ objective này, gồm cả AABL lẫn số hạng PL. Mục IV.1 (tr. 23) nêu rõ RQ2 được trả lời bằng cách so loss gốc, AABL riêng, PL riêng và AABL + PL, cùng ablation từng thành phần.'],
+['Đức','RQ3 nói “other removal protocols”, nhưng nhóm chạy những gì, trên đâu?','Hai protocol, chỉ trên WILDTRACK (tr. 23): bỏ người khó trước so với ngẫu nhiên ở cùng tỷ lệ (Table 17, tr. 45), và bỏ trắng một số frame rồi bỏ ngẫu nhiên trong các frame còn lại (Table 18, tr. 47). Phạm vi hẹp này được ghi trong Research Directions (tr. 11): mới là kiểm thử bước đầu, chưa tìm protocol rẻ nhất và chưa thiết kế phương pháp riêng cho từng protocol.'],
+['Đức','Viết công thức AABL cho MSE và giải thích từng số hạng.','Eq. (7)–(8), tr. 29: ba vùng theo y so với τ_pos và sg[q] so với τ_conf; positive và negative giữ (q − y)²; ambiguous dùng β(1 − q)²; chia |Ω|. Gradient ở ô ambiguous 2β(q − 1)/|Ω| &lt; 0.'],
+['Đức','Vì sao với focal, Ω_pos chỉ là y = 1 nhưng ambiguous lại cần y &lt; τ_pos?','Gaussian focal chỉ coi tâm là positive; các ô vai τ_pos ≤ y &lt; 1 có cơ chế giảm phạt (1 − y)^δ riêng. Giới hạn ambiguous ở y &lt; τ_pos giữ nguyên cơ chế đó (tr. 30).'],
+['Đức','MODP bằng 0 nghĩa là gì?','TP = 0 thì MODP không xác định và được báo là 0 (tr. 33). Không phải định vị kém.'],
+['Ngữ','Tóm tắt đóng góp trong 3 ý.','Report liệt kê 5 ý (tr. 50), gom lại thành 3: (1) Đặt bài toán MVPD với nhãn thiếu, lần đầu trong các công trình đã khảo sát, và chỉ ra false-negative supervision. (2) AABL + PL ở mức loss, không đổi kiến trúc, cải thiện cả 5 detector; ở 45% thiếu đều vượt UMPD 76.6%. (3) So sánh nhiều cách bỏ nhãn, và thu thập dataset WaveTrack.'],
+['Ngữ','Phần của em trong dự án là gì?','WaveTrack và demo (Table 2, tr. 15): quy trình quay, calibration (ChArUco cho K, PnP + RANSAC cho R, t), đồng bộ bằng âm thanh + chỉnh tay, công cụ gán nhãn chiếu hình trụ vào mọi view, và dashboard TensorRT FP16 (tr. 36–39, 56–59).'],
+['Ngữ','Hạn chế lớn nhất của WaveTrack?','Đồng bộ bằng phần mềm nên có thể lệch frame; một phòng, một buổi; box là hình trụ chiếu chứ không phải box thủ công (tr. 58–59). Vì vậy WaveTrack dùng cho demo và thí nghiệm bổ sung, không thay benchmark.']];
+const WHO=['Tất cả','Huy','Trung','Hà Anh','Đức','Ngữ'];let who='Tất cả';
+const cards=()=>{$('#qf').innerHTML=WHO.map(w=>`<button aria-pressed="${w===who}">${w}</button>`).join('');
+ for(const b of $$('#qf button'))b.addEventListener('click',()=>{who=b.textContent;cards()});
+ $('#flash').innerHTML=QA.filter(q=>who==='Tất cả'||q[0]===who).map(([w,q,a])=>`<div class="card" tabindex="0" role="button" aria-expanded="false"><span class="who">Thầy ${w}</span><div class="qq">${q}</div><div class="aa">${a}</div><span class="src">Bấm để xem hoặc ẩn gợi ý</span></div>`).join('');
+ for(const c of $$('#flash .card')){const t=()=>{c.classList.toggle('open');c.setAttribute('aria-expanded',c.classList.contains('open'))};c.addEventListener('click',t);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}})}};
+
+lab();drawAB();drawG();quota();met();bars();cards();prog();
+if(!window.katex){const s=$('script[src*="katex"]');s&&s.addEventListener('load',tex)}
+}
+</script>
+</body>
+</html>
