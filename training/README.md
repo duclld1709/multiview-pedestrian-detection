@@ -97,6 +97,7 @@ WaveTrack, **10 epoch** (lịch AABL + PL gốc của MVDeTr), còn lại là c�
 | `<arch>_drop60_e10` | bỏ 60% nhãn, loss gốc (sàn) | `<arch>_wave_drop60_e10.pt` |
 | `<arch>_drop60_aabl_pl_e10` | + AABL + PL | `<arch>_wave_drop60_aabl_pl_e10.pt` |
 | `<arch>_drop60_aabl_e10`, `<arch>_drop60_pl_e10` | chỉ AABL / chỉ PL | `<arch>_wave_drop60_aabl_e10.pt`, `..._pl_e10.pt` |
+| `mvdet_meanmax_<như trên>_e10` | MVDet-Lite gộp view bằng mean/max như BEVNet (`--fusion meanmax`), tắt được camera trong demo; chỉ chạy khi nêu tên với `--only` | `mvdet_wave_meanmax_<như trên>_e10.pt` |
 
 MVDeTr-Lite có AABL hoặc PL giải mã ở ngưỡng 0.6 (như MVDeTr gốc), còn lại 0.4. Add dataset WaveTrack vào *Input*,
 **GPU T4 ×2** + **Internet On**, *Save & Run All* (~2 giờ). Các run khác vẫn chạy được ở local bằng

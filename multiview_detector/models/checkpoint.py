@@ -47,7 +47,8 @@ def load_detector(checkpoint, device, *, roi=None, view_count=None, foreign=Fals
     else:
         config = dict(checkpoint.get('model_config', {}))
         config.pop('aux_kind', None)  # early MVDeTr-Lite checkpoints from demo_org
-        if architecture == 'mvdet-lite' and view_count is not None and config.get('n_views') != view_count:
+        if (architecture == 'mvdet-lite' and config.get('fusion', 'concat') == 'concat'
+                and view_count is not None and config.get('n_views') != view_count):
             raise ValueError(f'This MVDet-Lite checkpoint requires {config.get("n_views")} cameras.')
         model = ARCHITECTURES[architecture](grid_shape=grid.shape, pretrained=False, aux_view=aux_view, **config)
     if grid != trained_grid or 'coords' not in state:

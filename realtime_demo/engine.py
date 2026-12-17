@@ -174,6 +174,7 @@ class Engine:
                                      view_count=len(self.cams), foreign=transfer)
             size = tuple(self.requested_size or ckpt['img_size'])
             grids = camera_grids(self.cams, grid).to(device)
+            view_rank = self._view_rank(ckpt.get('cams'))
             backend_warning = None
             if self.preferred_backend == 'tensorrt':
                 with self.lock:
@@ -202,6 +203,7 @@ class Engine:
                 self.inference = runtime
                 self.device, self.thresh = device, ckpt.get('thresh', .4)
                 self.grids = grids
+                self.view_rank = view_rank
                 self.source_kind = kind
                 self.cache, self.video = cache, None if kind == 'cache' else source
                 self.checkpoint = name
@@ -446,12 +448,29 @@ class Engine:
         if self.device.type != 'cpu':
             getattr(torch, self.device.type).synchronize()
 
+    def _view_rank(self, trained_cams):
+        """Position of each scene camera in the checkpoint's training view order, or None.
+
+        Concat-fusion models (MVDet-Lite) bind channels to view positions, so views must reach
+        the model in the order they were trained with (WaveTrack Image_subsets: Cam1, Cam2, Cam5,
+        Cam4, Cam3), not in the demo's display order.
+        """
+        names = [cam.name for cam in self.cams]
+        if not trained_cams or sorted(trained_cams) != sorted(names):
+            return None
+        return [list(trained_cams).index(name) for name in names]
+
     def _forward(self, start, count, selected, array=None):
         t = time.perf_counter()
         if array is None:
             array = self.input_source.batch(start, count, selected)
         cpu = torch.from_numpy(array)
         x = cpu.to(self.device)
+        rank = getattr(self, 'view_rank', None)
+        if rank is not None:
+            order = sorted(range(len(selected)), key=lambda j: rank[selected[j]])
+            if order != list(range(len(selected))):
+                x, selected = x[:, order], [selected[j] for j in order]
         grids = self.grids[selected][None].expand(count, -1, -1, -1, -1)
         self._sync()
         cache_ms = (time.perf_counter() - t) * 1000

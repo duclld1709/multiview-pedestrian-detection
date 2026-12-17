@@ -219,6 +219,8 @@ button:disabled, select:disabled, input:disabled { opacity: .52; cursor: not-all
 #dataset-scan-report { color: #ffb2ad; overflow-wrap: anywhere; white-space: pre-line; }
 #dataset-scan-report:empty { display: none; }
 #model-fallback { color: var(--muted); overflow-wrap: anywhere; }
+#model-pending { color: #ffd27a; overflow-wrap: anywhere; }
+#load.needed:enabled { border-color: #ffd27a; color: #ffd27a; }
 .cache-generate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
 .cache-generate input { width: 100%; min-width: 0; }
 #cache-estimate, #cache-ready, #cache-job-label { color: var(--muted); }

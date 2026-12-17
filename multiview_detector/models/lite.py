@@ -9,7 +9,8 @@ What makes each one the method it is named after:
 
 MVDet-Lite (Hou et al., ECCV 2020, "Multiview Detection with Feature Perspective Transformation")
     * per-view feature maps projected to the ground and **concatenated** in camera order (fixed number
-      of cameras), plus a 2-channel coordinate map;
+      of cameras), plus a 2-channel coordinate map. `fusion='meanmax'` swaps this for BEVNet's
+      visibility-masked mean + max + view count, which accepts any number and order of cameras;
     * the 3-layer dilated (1, 2, 4) convolutional ground classifier;
     * MVDet's per-view head/foot image classifier (Conv1x1 -> 64 -> 2) as auxiliary supervision;
     * Gaussian MSE heatmap loss (trainer side).
@@ -58,16 +59,19 @@ class MVDetLite(_LiteBase):
     architecture = 'mvdet-lite'
 
     def __init__(self, n_views=5, grid_shape=None, feat_ch=32, head_ch=128, backbone_keep=None,
-                 pretrained=True, aux_view=False):
-        if n_views < 1 or feat_ch < 1 or head_ch < 1:
+                 pretrained=True, aux_view=False, fusion='concat'):
+        if fusion not in ('concat', 'meanmax'):
+            raise ValueError(f'Unsupported MVDet-Lite fusion mode: {fusion}')
+        if (fusion == 'concat' and n_views < 1) or feat_ch < 1 or head_ch < 1:
             raise ValueError('n_views, feat_ch and head_ch must be positive')
         super().__init__(grid_shape, feat_ch, backbone_keep, pretrained, aux_view)
-        self.fusion, self.n_views = 'concat', n_views
-        self.model_config = dict(n_views=n_views, feat_ch=feat_ch, head_ch=head_ch,
-                                 backbone_keep=dict(backbone_keep or {}))
+        self.fusion, self.n_views = fusion, n_views if fusion == 'concat' else None
+        self.model_config = dict(n_views=self.n_views, feat_ch=feat_ch, head_ch=head_ch,
+                                 backbone_keep=dict(backbone_keep or {}), fusion=fusion)
+        fused_ch = n_views * feat_ch if fusion == 'concat' else 2 * feat_ch + 1  # mean, max, view count
         # MVDet map_classifier: 3x3 convs with dilation 1, 2, 4.
         self.head = nn.Sequential(
-            nn.Conv2d(n_views * feat_ch + 2, head_ch, 3, padding=1), nn.ReLU(inplace=True),
+            nn.Conv2d(fused_ch + 2, head_ch, 3, padding=1), nn.ReLU(inplace=True),
             nn.Conv2d(head_ch, head_ch, 3, padding=2, dilation=2), nn.ReLU(inplace=True),
             nn.Conv2d(head_ch, 1, 3, padding=4, dilation=4),
         )
@@ -78,6 +82,8 @@ class MVDetLite(_LiteBase):
                                       nn.Conv2d(64, 2, 1, bias=False)) if aux_view else None
 
     def fuse_views(self, bev, valid, grids):
+        if self.fusion == 'meanmax':
+            return super().fuse_views(bev, valid, grids)  # BEVNet's masked mean + max + view count
         if bev.shape[1] != self.n_views:
             raise ValueError(f'MVDet-Lite concatenates exactly {self.n_views} cameras in calibration order; '
                              f'got {bev.shape[1]}')

@@ -88,6 +88,8 @@ def parse_args():
     ap.add_argument('--prune-layer4', type=float, default=0.5,
                     help='fraction of ResNet layer4 channels kept by structured pruning (Lite models; 1 = none, 0 = drop)')
     ap.add_argument('--prune-layer3', type=float, default=1.0)
+    ap.add_argument('--fusion', choices=['concat', 'meanmax'], default='concat',
+                    help="MVDet-Lite view fusion: MVDet's concatenation (fixed cameras) or BEVNet's mean/max (any cameras)")
     ap.add_argument('--feat-ch', type=int, default=None)
     ap.add_argument('--head-ch', type=int, default=None)
     # ablation
@@ -251,6 +253,8 @@ def main():
     setup_logging(out.with_suffix('.log'))
     log.info('train_lite ' + ' '.join(sys.argv[1:]))
     log.info('config: ' + ', '.join(f'{k}={v}' for k, v in vars(args).items()))
+    if args.fusion != 'concat' and args.arch != 'mvdet-lite':
+        raise ValueError('--fusion only applies to --arch mvdet-lite')
     if not 0 < args.train_ratio <= 1:
         raise ValueError('--train-ratio must be in (0, 1]')
     torch.manual_seed(args.seed)
@@ -287,7 +291,7 @@ def main():
         if args.head_ch:
             config['head_ch'] = args.head_ch
     if args.arch == 'mvdet-lite':
-        config['n_views'] = len(rec.cams)
+        config.update(n_views=len(rec.cams), fusion=args.fusion)
     model = build_model(args.arch, grid.shape, pretrained=True, aux_view=args.aux_view, **config).to(device)
     model.train()
 

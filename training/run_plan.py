@@ -21,6 +21,9 @@ Stage 6 (ROBUST, run only when named with --only), WaveTrack, 80/20, 10 epochs, 
     {arch}_{group,few_views,occluded,small_bbox}60[_aabl_pl]_e10   non-random removal at 60 % (report V.2.2.3);
                                                      random control: {arch}_nested60_s1[_aabl_pl]_e10
     {arch}_frame20_nested{20,60}[_aabl_pl]_e10        20 % of train frames excluded + nested removal (V.2.2.2)
+Stage 7 (MEANMAX, run only when named with --only), WaveTrack, 80/20, 10 epochs: stage 5 with BEVNet's mean/max view
+fusion instead of MVDet's concatenation, so cameras can be switched off in the demo
+    mvdet_meanmax_{full,drop60,drop60_aabl_pl,drop60_aabl,drop60_pl}_e10
 
     python -m training.run_plan                 # everything (WaveTrack)
     python -m training.run_plan --preset wildtrack --dataset <Wildtrack> --runs-dir runs/wildtrack --pseudo-cache <json>
@@ -90,7 +93,14 @@ def robust_runs(arch):
     return runs
 
 
-ROBUST = robust_runs('mvdet') + robust_runs('mvdetr')
+MEANMAX = [(f'mvdet_meanmax_{variant}_e10', ['--arch', 'mvdet-lite', '--fusion', 'meanmax', *extra, '--epochs', '10'], None)
+           for variant, extra in (
+               ('full', []),
+               ('drop60', ['--drop-ratio', '60']),
+               ('drop60_aabl_pl', DROP_PL),
+               ('drop60_aabl', ['--drop-ratio', '60', '--aabl']),
+               ('drop60_pl', ['--drop-ratio', '60', '--pseudo-cache', '{pseudo}']))]
+ROBUST = robust_runs('mvdet') + robust_runs('mvdetr') + MEANMAX  # only when named with --only
 WAVETRACK_ONLY = {name for name, _, _ in PLAN + ROBUST if '_s4test' in name or name.endswith('_e10')}
 DEMO_NAMES = {
     'mvdetr_full': 'mvdetr_wave_80-20.pt',
@@ -111,7 +121,7 @@ DEMO_NAMES = {
     'mvdet_s4test_drop60_aabl_pl': 'mvdet_wave_s4test_drop60_aabl_pl.pt',
 }
 DEMO_NAMES.update({name: f'{name.split("_", 1)[0]}_wave_{name.split("_", 1)[1]}.pt'
-                   for name, _, _ in PLAN if name.endswith('_e10')})
+                   for name, _, _ in PLAN + MEANMAX if name.endswith('_e10')})
 
 # BEVNet's per-dataset settings (D:/demo_org train_bev.py, as stored in its wavetrack/wildtrack/multiviewx
 # checkpoints), placed before each run's own arguments so a run's --train-ratio 1.0 still wins.

@@ -430,6 +430,7 @@ function updateControls() {
     $('model').value = state.checkpoint;
     shownCheckpoint = state.checkpoint;
   }
+  updateModelPending();
   $('model-fallback').hidden = !state.using_wave_weights;
   if (state.using_wave_weights) $('model-fallback').textContent = 'Using WaveTrack weights for this dataset';
   const backend = $('inference-backend');
@@ -534,6 +535,16 @@ async function render() {
 }
 
 let shownCheckpoint;
+// Choosing a checkpoint does nothing until Load model is clicked (unlike Inference backend, which applies at once).
+// Say so whenever the menu and the running model disagree, so a demo never runs the wrong model unnoticed.
+function updateModelPending() {
+  const chosen = $('model').value;
+  const pending = Boolean(state?.checkpoint && chosen && chosen !== state.checkpoint && state.phase !== 'loading');
+  $('model-pending').hidden = !pending;
+  if (pending) $('model-pending').textContent = `Not loaded yet. Running: ${checkpointLabel(state.checkpoint)}. Click Load model.`;
+  $('load').classList.toggle('needed', pending);
+}
+$('model').onchange = updateModelPending;
 $('load').onclick = () => action('load', {checkpoint: $('model').value});
 $('inference-backend').onchange = async event => {
   const backend = event.target.value;
