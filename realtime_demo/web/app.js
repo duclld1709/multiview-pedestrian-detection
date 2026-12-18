@@ -105,7 +105,7 @@ function makeCards() {
 function checkpointLabel(name) {
   // A model that has only its .onnx file is labelled like the .pt it was exported from.
   if (name.endsWith('.onnx')) return `${checkpointLabel(name.slice(0, -5) + '.pt')} · ONNX`;
-  const wave = /^(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test|full|80-20|drop60|drop60_aabl_pl|drop60_aabl|drop60_pl)(_e10)?\.pt$/.exec(name);
+  const wave = /^(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test|full|80-20|drop60|drop60_aabl_pl|drop60_aabl|drop60_pl)(?:_e(\d+))?\.pt$/.exec(name);
   if (wave) {
     const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[wave[1]] + (wave[2] ? ' mean/max' : '');
     const detail = {
@@ -113,7 +113,7 @@ function checkpointLabel(name) {
       drop60: '80/20 · drop 60%', drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
       drop60_aabl: '80/20 · drop 60% + AABL', drop60_pl: '80/20 · drop 60% + PL',
     }[wave[3]];
-    return [model, 'WaveTrack', detail, wave[4] && '10 epochs'].filter(Boolean).join(' · ');
+    return [model, 'WaveTrack', detail, wave[4] && `${wave[4]} epochs`].filter(Boolean).join(' · ');
   }
   const match = /^(?:(bevnet|mvdet|mvdetr)_)?(wavetrack|wildtrack|multiviewx)_lite(?:_(split80|drop60|drop60_aabl_pl))?\.pt$/.exec(name);
   // The BEVNet checkpoints without an architecture prefix (wavetrack_lite.pt) keep their file name, as before.

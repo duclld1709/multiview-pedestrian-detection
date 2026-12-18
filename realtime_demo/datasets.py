@@ -28,7 +28,7 @@ def checkpoint_dataset(name):
 
     WaveTrack experiment files use `<arch>_wave_<variant>.pt`; legacy lite names still work.
     """
-    if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test(_retrain|_drop60(_aabl_pl)?)?|80-20|(full|drop60(_aabl_pl|_aabl|_pl)?)(_e10)?)\.(pt|onnx)', name):
+    if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test(_retrain|_drop60(_aabl_pl)?)?|(80-20|full|drop60(_aabl_pl|_aabl|_pl)?)(_e\d+)?)\.(pt|onnx)', name):
         return 'wavetrack'
     for key, canonical in CHECKPOINTS.items():
         stem = re.sub(r'\.onnx$', '.pt', name)
