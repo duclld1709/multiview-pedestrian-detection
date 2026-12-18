@@ -21,6 +21,7 @@ from multiview_detector.utils.heatmap import decode
 from multiview_detector.utils.projection import camera_grids
 from realtime_demo.cache import CACHE_FPS, MAX_CACHE_BYTES, FrameCache, atomic_json
 from realtime_demo.datasets import CHECKPOINTS, checkpoint_dataset, default_checkpoint
+from realtime_demo.export_onnx import load_onnx_detector
 from realtime_demo.device import inference_device
 from realtime_demo.full_cache import CacheCancelled, FullFrameCache, available_cache
 from realtime_demo.inference import BACKENDS, Inference, backend_error
@@ -54,6 +55,7 @@ class Engine:
         self.changed = threading.Condition(self.lock)
         self.phase, self.message = 'idle', 'Choose a checkpoint and load the model to begin.'
         self.model = self.grid = self.grids = self.cache = None
+        self.model_file = None
         self.inference = None
         self.backend_pending = None
         self.preferred_backend = backend if isinstance(backend, str) and backend in BACKENDS else 'pytorch'
@@ -153,8 +155,18 @@ class Engine:
             self.worker = threading.Thread(target=guarded, daemon=True)
             self.worker.start()
 
+    def model_files(self, name):
+        """The .pt and .onnx files of one model, either of which may be missing."""
+        folder, stem = self.root / 'checkpoints', Path(name).stem
+        pt, onnx = folder / f'{stem}.pt', folder / f'{stem}.onnx'
+        return dict(pt=pt if pt.is_file() else None, onnx=onnx if onnx.is_file() else None)
+
     def checkpoints(self):
-        files = [p.name for p in sorted((self.root / 'checkpoints').glob('*.pt')) if p.is_file()]
+        """One entry per model: `<name>.pt` (or `<name>.onnx` when there is no .pt). The inference
+        backend picks the file: PyTorch reads the .pt, TensorRT FP16 reads only the .onnx."""
+        folder = self.root / 'checkpoints'
+        stems = sorted({p.stem for p in (*folder.glob('*.pt'), *folder.glob('*.onnx')) if p.is_file()})
+        files = [f'{stem}.pt' if (folder / f'{stem}.pt').is_file() else f'{stem}.onnx' for stem in stems]
         preferred = (self.default_checkpoint, CHECKPOINTS['wavetrack'])
         return [name for name in dict.fromkeys((*preferred, *files)) if name in files]
 
@@ -162,30 +174,58 @@ class Engine:
     def default_checkpoint(self):
         return default_checkpoint(self.root, self.dataset.key if self.dataset else 'wavetrack')
 
+    def _prepare(self, name, backend, device, size=None):
+        """Read the file the backend needs and build its runtime.
+
+        TensorRT FP16 reads `<name>.onnx` only (the whole pipeline); PyTorch backends read `<name>.pt`.
+        Returns (model, grid, info, runtime, file, warning); `info` holds img_size, thresh and cams.
+        """
+        files = self.model_files(name)
+        transfer = bool(self.dataset and checkpoint_dataset(name) != self.dataset.key)
+        roi = self.roi if self.dataset else None
+        warning = None
+        if backend == 'tensorrt' and files['onnx'] is None and files['pt'] is not None:
+            warning = f'{BACKENDS[backend]} unavailable. Using PyTorch. {backend_error(backend, device, files)}'
+            backend = 'pytorch'
+        elif backend != 'tensorrt' and files['pt'] is None:
+            warning = f'{Path(name).stem}.pt is missing. Using {BACKENDS["tensorrt"]}.'
+            backend = 'tensorrt'
+
+        def from_pt(backend):
+            info = load_checkpoint(files['pt'])
+            model, grid = load_bevnet(info, device, roi=roi, view_count=len(self.cams), foreign=transfer)
+            runtime = self._inference(backend, model, device, files['pt'],
+                                      tuple(size or self.requested_size or info['img_size']), grid)
+            return model, grid, info, runtime, files['pt']
+
+        if backend != 'tensorrt':
+            return (*from_pt(backend), warning)
+        try:
+            # The ONNX file alone: graph, weights and metadata (camera order, BEV grid, threshold, input size).
+            model, grid, info = load_onnx_detector(files['onnx'], roi=roi, foreign=transfer, checkpoint=files['pt'])
+            if model.n_views is not None and model.n_views != len(self.cams):
+                raise ValueError(f'{files["onnx"].name} concatenates exactly {model.n_views} cameras.')
+            runtime = self._inference('tensorrt', model, device, files['onnx'],
+                                      tuple(size or self.requested_size or info['img_size']), grid)
+            return model, grid, info, runtime, files['onnx'], warning
+        except (ValueError, RuntimeError, OSError, ImportError) as exc:
+            if files['pt'] is None:
+                raise
+            return (*from_pt('pytorch'), f'{BACKENDS["tensorrt"]} unavailable. Using PyTorch. {exc}')
+
     def load(self, name):
         if not self.session or name not in self.checkpoints():
             raise ValueError('Unknown checkpoint')
         def work():
             device = inference_device()
-            ckpt = load_checkpoint(self.root / 'checkpoints' / name)
-            origin = checkpoint_dataset(name)
-            transfer = bool(self.dataset and origin != self.dataset.key)
-            model, grid = load_bevnet(ckpt, device, roi=self.roi if self.dataset else None,
-                                     view_count=len(self.cams), foreign=transfer)
-            size = tuple(self.requested_size or ckpt['img_size'])
-            grids = camera_grids(self.cams, grid).to(device)
-            view_rank = self._view_rank(ckpt.get('cams'))
-            backend_warning = None
             if self.preferred_backend == 'tensorrt':
                 with self.lock:
-                    self.message = 'Preparing TensorRT FP16. First use can take a few minutes.'
-            try:
-                runtime = self._inference(self.preferred_backend, model, device, name, size)
-            except (ValueError, RuntimeError, OSError, ImportError) as exc:
-                if self.preferred_backend == 'pytorch':
-                    raise
-                backend_warning = f'{BACKENDS[self.preferred_backend]} unavailable. Using PyTorch. {exc}'
-                runtime = self._inference('pytorch', model, device, name, size)
+                    self.message = 'Building TensorRT FP16 from the ONNX model. First use can take a few minutes.'
+            model, grid, ckpt, runtime, file, backend_warning = self._prepare(name, self.preferred_backend, device)
+            size = tuple(self.requested_size or ckpt['img_size'])
+            transfer = bool(self.dataset and checkpoint_dataset(name) != self.dataset.key)
+            grids = camera_grids(self.cams, grid).to(device)
+            view_rank = self._view_rank(ckpt.get('cams'))
             kind = self.source_kind
             cache = self._open_source('cache', size) if self.dataset or kind == 'cache' else None
             if self.dataset and kind == 'cache' and cache is None:
@@ -200,7 +240,7 @@ class Engine:
             with self.lock:
                 old_video = self.video
                 self.model, self.grid = model, grid
-                self.inference = runtime
+                self.inference, self.model_file = runtime, file.name
                 self.device, self.thresh = device, ckpt.get('thresh', .4)
                 self.grids = grids
                 self.view_rank = view_rank
@@ -211,9 +251,9 @@ class Engine:
                 self._reset_position(start)
                 self.benchmark_rows = []
                 self.selected = list(range(len(self.cams)))
-                self.message = 'Model loaded.'
+                self.message = f'Model loaded from {file.name}.'
                 if transfer:
-                    self.message = f'Using {name} with {self.dataset.key} calibration.'
+                    self.message = f'Using {file.name} with {self.dataset.key} calibration.'
                 elif not source.ready:
                     self.message = 'No compatible legacy cache found. Select Direct MP4.'
                 if backend_warning:
@@ -226,25 +266,30 @@ class Engine:
         self._launch('loading', work,
                      backend='tensorrt' if self.preferred_backend == 'tensorrt' else None)
 
-    def _inference(self, backend, model, device, checkpoint, size):
-        return Inference(backend, model, device, self.root / 'checkpoints' / checkpoint,
-                         size, len(self.cams), self.backend_dir)
+    def _inference(self, backend, model, device, path, size, grid):
+        return Inference(backend, model, device, path, size, len(self.cams), self.backend_dir, grid)
 
     def set_backend(self, backend, save):
+        """Switching backend switches the model file: TensorRT FP16 <-> .onnx, PyTorch <-> .pt."""
         if not isinstance(backend, str) or backend not in BACKENDS:
             raise ValueError('Choose an inference backend.')
         with self.lock:
             if self.model is None or self.phase not in ('paused', 'error'):
                 raise Conflict('Load the model and pause inference before changing backend.')
-            if error := backend_error(backend, self.device):
+            if error := backend_error(backend, self.device, self.model_files(self.checkpoint)):
                 raise ValueError(error)
+            name, size = self.checkpoint, self.input_source.size
 
             def work():
                 try:
-                    runtime = self.inference
-                    if runtime.name != backend:
-                        runtime = self._inference(backend, self.model, self.device,
-                                                  self.checkpoint, self.input_source.size)
+                    if self.inference.name == backend:
+                        model, grid, runtime, file, warning = self.model, self.grid, self.inference, None, None
+                    else:
+                        model, grid, _, runtime, file, warning = self._prepare(name, backend, self.device, size)
+                    if warning:
+                        raise RuntimeError(warning)
+                    if grid != self.grid:
+                        raise RuntimeError('The .pt and .onnx files use different BEV grids. Load the model again.')
                     save(backend)
                 except (ValueError, RuntimeError, OSError, ImportError) as exc:
                     with self.changed:
@@ -253,11 +298,13 @@ class Engine:
                         self.changed.notify_all()
                     return
                 with self.changed:
-                    self.inference, self.preferred_backend = runtime, backend
+                    self.model, self.inference, self.preferred_backend = model, runtime, backend
+                    if file is not None:
+                        self.model_file = file.name
                     self.benchmark_rows = []
                     self.metrics = dict.fromkeys(self.metrics, 0)
                     self.phase = 'paused'
-                    self.message = f'Using {BACKENDS[backend]}.'
+                    self.message = f'Using {BACKENDS[backend]} from {self.model_file}.'
                     self.changed.notify_all()
 
             self._launch('loading', work, backend=backend)
@@ -892,8 +939,9 @@ class Engine:
                         benchmark=list(self.benchmark_rows), latency_budget_ms=self.latency_ms,
                         device=str(self.device) if self.model is not None else None,
                         inference_backend=self.inference.name if self.inference is not None else 'pytorch',
+                        model_file=self.model_file,
                         inference_backends={
-                            name: backend_error(name, self.device)
+                            name: backend_error(name, self.device, self.model_files(self.checkpoint))
                             for name in BACKENDS
                         } if self.model is not None else {})
 

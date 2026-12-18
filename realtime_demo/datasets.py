@@ -15,7 +15,8 @@ from calib import Camera, Roi, load_calibration
 
 
 CHECKPOINTS = {
-    'wavetrack': 'bevnet_wave_s4test.pt',
+    # The demo runs the MVDet-Lite mean/max models trained by training/train_wavetrack_lite.ipynb.
+    'wavetrack': 'mvdet_wave_drop60_aabl_pl.pt',
     'wildtrack': 'wildtrack_lite.pt',
     'multiviewx': 'multiviewx_lite.pt',
 }
@@ -27,12 +28,13 @@ def checkpoint_dataset(name):
 
     WaveTrack experiment files use `<arch>_wave_<variant>.pt`; legacy lite names still work.
     """
-    if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test(_retrain|_drop60(_aabl_pl)?)?|80-20|(full|drop60(_aabl_pl|_aabl|_pl)?)(_e10)?)\.pt', name):
+    if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test(_retrain|_drop60(_aabl_pl)?)?|80-20|(full|drop60(_aabl_pl|_aabl|_pl)?)(_e10)?)\.(pt|onnx)', name):
         return 'wavetrack'
     for key, canonical in CHECKPOINTS.items():
-        if name in (canonical, f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
+        stem = re.sub(r'\.onnx$', '.pt', name)
+        if stem in (canonical, f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
             return key
-        if re.fullmatch(rf'(bevnet|mvdet|mvdetr)_{key}_lite(_[A-Za-z0-9.-]+)*\.pt', name):
+        if re.fullmatch(rf'(bevnet|mvdet|mvdetr)_{key}_lite(_[A-Za-z0-9.-]+)*\.pt', stem):
             return key
     return None
 

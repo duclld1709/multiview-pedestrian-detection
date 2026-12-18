@@ -121,7 +121,10 @@ DEMO_NAMES = {
     'mvdet_s4test_drop60_aabl_pl': 'mvdet_wave_s4test_drop60_aabl_pl.pt',
 }
 DEMO_NAMES.update({name: f'{name.split("_", 1)[0]}_wave_{name.split("_", 1)[1]}.pt'
-                   for name, _, _ in PLAN + MEANMAX if name.endswith('_e10')})
+                   for name, _, _ in PLAN if name.endswith('_e10')})
+# The demo runs only the mean/max models, under short names: mvdet_meanmax_drop60_aabl_pl_e10 -> mvdet_wave_drop60_aabl_pl.pt
+# (these replace the concat-era files of the same names).
+DEMO_NAMES.update({name: f'mvdet_wave_{name[len("mvdet_meanmax_"):-len("_e10")]}.pt' for name, _, _ in MEANMAX})
 
 # BEVNet's per-dataset settings (D:/demo_org train_bev.py, as stored in its wavetrack/wildtrack/multiviewx
 # checkpoints), placed before each run's own arguments so a run's --train-ratio 1.0 still wins.

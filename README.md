@@ -114,23 +114,46 @@ Chỉ cần có một trong ba bộ. Với Wildtrack và MultiviewX, dùng **Dir
 
 ## Checkpoint
 
-| Dataset | Tên file trong `checkpoints/` |
-|---|---|
-| WaveTrack | `wavetrack_best.pt` (có trong ZIP) |
-| Wildtrack | `bevnet_wildtrack.pt` |
-| MultiviewX | `bevnet_multiviewx.pt` |
+Demo dùng các model **MVDet-Lite gộp view bằng mean/max** do `training/train_wavetrack_lite.ipynb` train trên WaveTrack
+(split 80/20, 10 epoch). Mỗi model có hai file trong `checkpoints/`, cùng một bộ weight:
 
-Demo cũng tự nhận checkpoint `bevnet_wave_s4test.pt`, `wildtrack_lite.pt`, `multiviewx_lite.pt` (hoặc `bevnet_<dataset>_lite.pt`). Khi đổi dataset, ưu tiên checkpoint riêng của bộ đó; nếu chưa có thì dùng checkpoint WaveTrack đang có và chiếu theo calibration của dataset được chọn.
+| Model | Thiết lập | File |
+|---|---|---|
+| `mvdet_wave_full` | nhãn đầy đủ (trần) | `.pt` + `.onnx` |
+| `mvdet_wave_drop60` | bỏ 60% nhãn, loss gốc (sàn) | `.pt` + `.onnx` |
+| `mvdet_wave_drop60_aabl_pl` | bỏ 60% nhãn + AABL + PL (mặc định) | `.pt` + `.onnx` |
+| `mvdet_wave_drop60_aabl` | bỏ 60% nhãn + chỉ AABL | `.pt` + `.onnx` |
+| `mvdet_wave_drop60_pl` | bỏ 60% nhãn + chỉ PL | `.pt` + `.onnx` |
 
-Khi một bộ chưa có trọng số riêng, demo dùng trọng số WaveTrack và chiếu theo calibration của bộ đang xem. Kết quả suy luận chéo phụ thuộc mức độ khác biệt giữa hai bộ. Khi có checkpoint BEVNet riêng, đặt đúng tên trong `checkpoints/` rồi quét lại hoặc khởi động lại. Các checkpoint BEVNet cũ vẫn đọc được từ **Settings → Checkpoint**, kể cả các checkpoint đã huấn luyện thêm nhánh phụ. Demo chỉ chạy đầu ra BEV. Checkpoint concat đời cũ dùng số camera cố định theo trọng số.
+**Settings → Checkpoint** liệt kê mỗi model một lần. File được đọc do **Inference backend** quyết định (mục dưới).
+Gộp mean/max không phụ thuộc số lượng hay thứ tự camera, nên tắt/bật được camera khi dừng.
+
+Thêm model mới: chép `<tên>.pt` từ file zip của notebook vào `checkpoints/` cùng `<tên>.onnx` (notebook đã xuất sẵn),
+hoặc xuất lại bằng `python -m realtime_demo.export_onnx <tên>.pt`. Wildtrack và MultiviewX không có model riêng, nên demo
+dùng model WaveTrack chiếu theo calibration của bộ đó (chỉ chạy PyTorch `.pt`, vì lưới BEV khác lưới lúc train).
+Các checkpoint đời cũ (BEVNet, MVDet-Lite concat, MVDeTr-Lite) không còn nằm trong `checkpoints/`.
 
 ## Inference backend
 
-Tạm dừng demo rồi chọn **Settings → Model and source → Inference backend**. Demo lưu lựa chọn cùng các thiết lập khác.
+Tạm dừng demo rồi chọn **Settings → Model and source → Inference backend · model file**. Lựa chọn này quyết định
+demo đọc file nào của model, và được lưu cùng các thiết lập khác. Đổi lựa chọn khi đã nạp model thì demo đọc lại
+đúng file đó, giữ nguyên vị trí đang xem.
 
-- **PyTorch (default)** dùng backend có sẵn, với mixed precision trên GPU.
-- **PyTorch channels-last + cuDNN** dùng cùng checkpoint và tối ưu convolution trên NVIDIA CUDA.
-- **TensorRT FP16** chạy backbone và lớp giảm số kênh bằng TensorRT. Lần đầu dùng với mỗi checkpoint và kích thước đầu vào, demo build engine trong thư mục `tensorrt/` cạnh file cấu hình. Build có thể mất vài phút. Các lần sau demo dùng lại engine đã lưu.
+- **PyTorch · .pt (default)** đọc `<tên>.pt`, chạy mixed precision trên GPU.
+- **PyTorch channels-last + cuDNN · .pt** đọc `<tên>.pt` và tối ưu convolution trên NVIDIA CUDA.
+- **TensorRT FP16 · .onnx (full pipeline)** chỉ đọc `<tên>.onnx`: đồ thị ONNX chứa toàn bộ pipeline (backbone, chiếu
+  xuống mặt sàn bằng `grid_sample`, gộp view, head BEV), còn thứ tự camera, lưới BEV, ngưỡng và kích thước ảnh lấy từ
+  metadata của chính file đó. Weight trong `.pt` không được nạp; demo chỉ đối chiếu SHA-256 của `.pt` (nếu có) với
+  metadata để chắc hai file là cùng một model.
+
+  ```powershell
+  python -m realtime_demo.export_onnx                 # mọi checkpoints/*.pt
+  python -m realtime_demo.export_onnx mvdet_wave_full.pt
+  ```
+
+  Nếu thiếu `.onnx`, `.onnx` cũ hơn `.pt`, hoặc model được dùng chéo sang dataset có lưới BEV khác, demo báo lý do và
+  chạy PyTorch `.pt`. Lần đầu dùng mỗi file `.onnx` với một kích thước đầu vào, demo build engine trong thư mục
+  `tensorrt/` cạnh file cấu hình (có thể mất vài phút); các lần sau dùng lại engine đã lưu.
 
 Trên Windows, cài hai gói sau vào môi trường demo để bật TensorRT, sau đó khởi động lại server. [Hướng dẫn cài TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/installing-tensorrt/install-pip.html)
 
@@ -161,4 +184,4 @@ Dùng **Scan** nếu muốn tìm cache có sẵn trong một thư mục. Nếu c
 
 ## Đóng gói lại
 
-Sau khi thêm checkpoint riêng vào `checkpoints/`, chạy `python -m realtime_demo.package` để cập nhật `dist/MVPD_Demo.zip`. ZIP chứa mã ứng dụng, hướng dẫn, script setup bằng uv và các checkpoint theo tên ở bảng trên. Dataset và cache được cung cấp bằng đường dẫn trên máy chạy.
+Sau khi thêm model vào `checkpoints/`, chạy `python -m realtime_demo.package` để cập nhật `dist/MVPD_Demo.zip`. ZIP chứa mã ứng dụng, hướng dẫn, script setup bằng uv và mọi model trong `checkpoints/` (cả `.pt` lẫn `.onnx`). Dataset và cache được cung cấp bằng đường dẫn trên máy chạy.

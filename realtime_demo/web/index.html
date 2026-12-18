@@ -54,11 +54,11 @@
             <label for="model">Checkpoint</label><select id="model"></select>
             <small id="model-fallback" hidden></small>
             <small id="model-pending" role="status" hidden></small>
-            <label for="inference-backend">Inference backend</label>
+            <label for="inference-backend">Inference backend · model file</label>
             <select id="inference-backend" aria-describedby="inference-backend-note" disabled>
-              <option value="pytorch">PyTorch (default)</option>
-              <option value="channels_last">PyTorch channels-last + cuDNN</option>
-              <option value="tensorrt">TensorRT FP16</option>
+              <option value="pytorch">PyTorch · .pt (default)</option>
+              <option value="channels_last">PyTorch channels-last + cuDNN · .pt</option>
+              <option value="tensorrt">TensorRT FP16 · .onnx (full pipeline)</option>
             </select>
             <div id="inference-backend-progress" role="status" hidden>
               <progress aria-label="Preparing inference backend"></progress>

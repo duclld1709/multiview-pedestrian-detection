@@ -103,14 +103,17 @@ function makeCards() {
 }
 
 function checkpointLabel(name) {
-  const wave = /^(bevnet|mvdet|mvdetr)_wave_(s4test|full|80-20|drop60|drop60_aabl_pl)\.pt$/.exec(name);
+  // A model that has only its .onnx file is labelled like the .pt it was exported from.
+  if (name.endsWith('.onnx')) return `${checkpointLabel(name.slice(0, -5) + '.pt')} · ONNX`;
+  const wave = /^(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test|full|80-20|drop60|drop60_aabl_pl|drop60_aabl|drop60_pl)(_e10)?\.pt$/.exec(name);
   if (wave) {
-    const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[wave[1]];
+    const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[wave[1]] + (wave[2] ? ' mean/max' : '');
     const detail = {
-      s4test: 'S4 test', full: 'all frames', '80-20': '80/20',
+      s4test: 'S4 test', full: '80/20 · full labels', '80-20': '80/20',
       drop60: '80/20 · drop 60%', drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
-    }[wave[2]];
-    return `${model} · WaveTrack · ${detail}`;
+      drop60_aabl: '80/20 · drop 60% + AABL', drop60_pl: '80/20 · drop 60% + PL',
+    }[wave[3]];
+    return [model, 'WaveTrack', detail, wave[4] && '10 epochs'].filter(Boolean).join(' · ');
   }
   const match = /^(?:(bevnet|mvdet|mvdetr)_)?(wavetrack|wildtrack|multiviewx)_lite(?:_(split80|drop60|drop60_aabl_pl))?\.pt$/.exec(name);
   if (!match) return name;
@@ -443,9 +446,11 @@ function updateControls() {
     option.disabled = Boolean(unavailable);
     option.title = unavailable || '';
   }
-  const tensorrtNote = state.inference_backends.tensorrt;
-  backendNote.hidden = !tensorrtNote;
-  backendNote.textContent = tensorrtNote || '';
+  // Which file the running model was read from, then why an option is unavailable.
+  const notes = [state.model_file && `Running ${state.model_file}.`,
+                 ...Object.values(state.inference_backends || {})].filter(Boolean);
+  backendNote.hidden = !notes.length;
+  backendNote.textContent = [...new Set(notes)].join(' ');
   $('inference-backend-progress').hidden = !pendingBackend;
   if (pendingBackend) {
     const label = backend.selectedOptions[0]?.label || 'Inference backend';
