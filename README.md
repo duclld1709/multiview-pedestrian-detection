@@ -184,7 +184,10 @@ Dùng **Scan** nếu muốn tìm cache có sẵn trong một thư mục. Nếu c
 
 - **Realtime** phát theo thời gian thực và lấy frame mới nhất. **Sequential** đi qua từng frame và cho phép chọn batch 1/2/4/8.
 - **Benchmark** đo thông lượng và độ trễ theo nguồn và camera đang chọn. Khi tạm dừng có thể tua, bật/tắt camera, đổi nguồn và đổi chế độ phát.
-- **Scenarios** lưu các khoảng phát theo dataset trong `outputs/realtime_demo_scenarios.json`. Chọn một khoảng để giới hạn tua và suy luận trong khoảng đó.
+- **Scenarios** lưu các khoảng phát theo dataset trong repo, ở `realtime_demo/scenarios/<dataset>.json` (ví dụ
+  `wavetrack.json`), nên clone về là có sẵn. Chọn một khoảng để giới hạn tua và suy luận trong khoảng đó. Lưu hoặc
+  xóa scenario trong demo sẽ sửa thẳng file này; commit file để chia sẻ. Nếu repo chưa có file cho một dataset, demo
+  đọc file cũ `outputs/realtime_demo_scenarios.json` trong thư mục dataset (nếu có), và lần lưu đầu tiên tạo file trong repo.
 - **Display** điều khiển bbox, ROI và lưới. Camera preview và bbox thuộc cùng frame inference. WaveTrack dùng sơ đồ và bố cục gốc, Wildtrack có bảy camera quanh bản đồ, MultiviewX có sáu camera bên cạnh bản đồ.
 
 Để đọc bản ghi WaveTrack và cache cũ từ một checkout trước đây, dùng `python -m realtime_demo.server --session data/20261107 --prepare`.

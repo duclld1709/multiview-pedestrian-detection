@@ -24,6 +24,7 @@ def main():
     package_files = [p for p in (root / 'multiview_detector').rglob('*.py') if p.name != 'legacy.py']
     demo = root / 'realtime_demo'
     demo_files = [p for p in demo.glob('*.py')] + [p for p in (demo / 'web').iterdir() if p.is_file()]
+    demo_files += sorted((demo / 'scenarios').glob('*.json'))  # shared demo scenarios, per dataset
     # Every model in checkpoints/, in both formats: .pt for PyTorch, .onnx for TensorRT FP16.
     weights = sorted([*(root / 'checkpoints').glob('*.pt'), *(root / 'checkpoints').glob('*.onnx')])
     readme = demo / 'README.md'

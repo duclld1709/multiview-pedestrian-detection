@@ -63,9 +63,14 @@ class Engine:
         self.video = None
         self.source_kind = 'cache'
         self.mp4_options = dict(fused_remap=False, prefetch=True)
-        self.scenario_path = self.session / 'outputs/realtime_demo_scenarios.json' if self.session else None
-        self.scenarios = (json.loads(self.scenario_path.read_text(encoding='utf-8'))
-                          if self.scenario_path and self.scenario_path.exists() else [])
+        # Scenarios live in the repository (realtime_demo/scenarios/<dataset>.json), so a fresh clone has them;
+        # saving or deleting one in the demo edits that file. A dataset folder's own legacy
+        # outputs/realtime_demo_scenarios.json is read only when the repository has none for that dataset.
+        key = dataset.key if dataset else 'wavetrack'
+        self.scenario_path = self.root / 'realtime_demo' / 'scenarios' / f'{key}.json' if self.session else None
+        legacy = self.session / 'outputs/realtime_demo_scenarios.json' if self.session else None
+        source = next((path for path in (self.scenario_path, legacy) if path and path.is_file()), None)
+        self.scenarios = json.loads(source.read_text(encoding='utf-8')) if source else []
         self.active_scenario = None
         self.selected = list(range(len(self.cams)))
         self.next_frame, self.batch_size, self.generation = 0, 1, 0

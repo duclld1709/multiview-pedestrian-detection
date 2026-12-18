@@ -1,0 +1,44 @@
+[
+  {
+    "id": "7d7ddedcef7e4e12bf7af478a8d03a54",
+    "name": "Test set",
+    "start_s": 696.0,
+    "end_s": 869.8
+  },
+  {
+    "id": "7e1c672f43d0480d9e9b9a5ec1719a61",
+    "name": "A - 796 s (test: hang 4 nguoi, AABL+PL 9/9 > full 8/9)",
+    "start_s": 796.0,
+    "end_s": 796.02
+  },
+  {
+    "id": "0163a6b82397476c9b7d1d2160c05d3c",
+    "name": "B - 773 s (test: hang 4 nguoi, AABL+PL = full 9/9)",
+    "start_s": 773.0,
+    "end_s": 773.02
+  },
+  {
+    "id": "b86c38fba1e44c429688990876eaeb43",
+    "name": "C - 752 s (test: AABL+PL 9/9 > full 8/9, loss goc 2/9)",
+    "start_s": 752.0,
+    "end_s": 752.02
+  },
+  {
+    "id": "f149ffc17bcc435db43a31c5c2d771b8",
+    "name": "D - 723 s (test: AABL+PL = full 9/9, loss goc 0/9)",
+    "start_s": 723.0,
+    "end_s": 723.02
+  },
+  {
+    "id": "6ebc1d8dacda4c31a8dc1dea7e2dc2da",
+    "name": "T1 - 660 s (TRAIN: hang 4 nguoi, 5 nhan bi xoa)",
+    "start_s": 660.0,
+    "end_s": 660.02
+  },
+  {
+    "id": "8bf174966bd140a5bc7227910bfb76c4",
+    "name": "T2 - 625 s (TRAIN: hang 6 nguoi, 5 nhan bi xoa)",
+    "start_s": 625.0,
+    "end_s": 625.02
+  }
+]
