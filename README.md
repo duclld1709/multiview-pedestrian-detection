@@ -125,35 +125,42 @@ Demo dùng các model **MVDet-Lite gộp view bằng mean/max** do `training/tra
 | `mvdet_wave_drop60_aabl` | bỏ 60% nhãn + chỉ AABL | `.pt` + `.onnx` |
 | `mvdet_wave_drop60_pl` | bỏ 60% nhãn + chỉ PL | `.pt` + `.onnx` |
 
-**Settings → Checkpoint** liệt kê mỗi model một lần. File được đọc do **Inference backend** quyết định (mục dưới).
+**Settings → Checkpoint** liệt kê mỗi model một lần; **Model file** chọn đọc `.pt` hay `.onnx` của model đó
+(mục dưới), rồi bấm **Load model**.
 Gộp mean/max không phụ thuộc số lượng hay thứ tự camera, nên tắt/bật được camera khi dừng.
 
 Thêm model mới: chép `<tên>.pt` từ file zip của notebook vào `checkpoints/` cùng `<tên>.onnx` (notebook đã xuất sẵn),
 hoặc xuất lại bằng `python -m realtime_demo.export_onnx <tên>.pt`. Wildtrack và MultiviewX không có model riêng, nên demo
-dùng model WaveTrack chiếu theo calibration của bộ đó (chỉ chạy PyTorch `.pt`, vì lưới BEV khác lưới lúc train).
+dùng model WaveTrack chiếu theo calibration của bộ đó (chỉ chọn được file `.pt`, vì lưới BEV khác lưới lúc train).
 Các checkpoint đời cũ (BEVNet, MVDet-Lite concat, MVDeTr-Lite) không còn nằm trong `checkpoints/`.
 
-## Inference backend
+## Model file và inference backend
 
-Tạm dừng demo rồi chọn **Settings → Model and source → Inference backend · model file**. Lựa chọn này quyết định
-demo đọc file nào của model, và được lưu cùng các thiết lập khác. Đổi lựa chọn khi đã nạp model thì demo đọc lại
-đúng file đó, giữ nguyên vị trí đang xem.
+Chọn trong **Settings → Model and source**, rồi bấm **Load model**. File được chọn quyết định cách xử lý:
 
-- **PyTorch · .pt (default)** đọc `<tên>.pt`, chạy mixed precision trên GPU.
-- **PyTorch channels-last + cuDNN · .pt** đọc `<tên>.pt` và tối ưu convolution trên NVIDIA CUDA.
-- **TensorRT FP16 · .onnx (full pipeline)** chỉ đọc `<tên>.onnx`: đồ thị ONNX chứa toàn bộ pipeline (backbone, chiếu
-  xuống mặt sàn bằng `grid_sample`, gộp view, head BEV), còn thứ tự camera, lưới BEV, ngưỡng và kích thước ảnh lấy từ
-  metadata của chính file đó. Weight trong `.pt` không được nạp; demo chỉ đối chiếu SHA-256 của `.pt` (nếu có) với
-  metadata để chắc hai file là cùng một model.
+**`.pt` (luồng gốc của demo).** Đọc checkpoint PyTorch; **Inference backend** chọn cách chạy, đổi được khi đã dừng và
+được lưu cùng các thiết lập khác:
 
-  ```powershell
-  python -m realtime_demo.export_onnx                 # mọi checkpoints/*.pt
-  python -m realtime_demo.export_onnx mvdet_wave_full.pt
-  ```
+- **PyTorch (default)**: mixed precision trên GPU.
+- **PyTorch channels-last + cuDNN**: tối ưu convolution trên NVIDIA CUDA.
+- **TensorRT FP16**: demo xuất backbone ảnh của `.pt` sang ONNX ngay trong bộ nhớ và build engine TensorRT FP16;
+  chiếu xuống mặt sàn, gộp view và head BEV vẫn chạy PyTorch. Không cần file `.onnx`. Nếu TensorRT không chạy được,
+  demo báo lý do và dùng PyTorch.
 
-  Nếu thiếu `.onnx`, `.onnx` cũ hơn `.pt`, hoặc model được dùng chéo sang dataset có lưới BEV khác, demo báo lý do và
-  chạy PyTorch `.pt`. Lần đầu dùng mỗi file `.onnx` với một kích thước đầu vào, demo build engine trong thư mục
-  `tensorrt/` cạnh file cấu hình (có thể mất vài phút); các lần sau dùng lại engine đã lưu.
+**`.onnx` (lựa chọn riêng).** Đọc `<tên>.onnx`: đồ thị chứa toàn bộ model (backbone, chiếu xuống mặt sàn bằng
+`grid_sample`, gộp view, head BEV) và chạy thành **một** engine TensorRT FP16. Thứ tự camera, lưới BEV, ngưỡng và kích
+thước ảnh lấy từ metadata của chính file đó; weight trong `.pt` không được nạp, demo chỉ đối chiếu SHA-256 của `.pt`
+(nếu có) để chắc hai file là cùng một model. Với `.onnx`, backend luôn là TensorRT FP16 (hai lựa chọn PyTorch bị khóa);
+backend đã lưu cho `.pt` không đổi.
+
+```powershell
+python -m realtime_demo.export_onnx                 # mọi checkpoints/*.pt
+python -m realtime_demo.export_onnx mvdet_wave_full.pt
+```
+
+Nếu thiếu `.onnx`, `.onnx` cũ hơn `.pt`, hoặc lưới BEV không khớp dataset, demo báo lý do khi nạp. Lần đầu dùng mỗi
+model với một kích thước đầu vào, TensorRT build engine trong thư mục `tensorrt/` cạnh file cấu hình (có thể mất vài
+phút); các lần sau dùng lại engine đã lưu. Hai luồng có engine riêng.
 
 Trên Windows, cài hai gói sau vào môi trường demo để bật TensorRT, sau đó khởi động lại server. [Hướng dẫn cài TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/installing-tensorrt/install-pip.html)
 

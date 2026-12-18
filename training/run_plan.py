@@ -24,6 +24,10 @@ Stage 6 (ROBUST, run only when named with --only), WaveTrack, 80/20, 10 epochs, 
 Stage 7 (MEANMAX, run only when named with --only), WaveTrack, 80/20, 10 epochs: stage 5 with BEVNet's mean/max view
 fusion instead of MVDet's concatenation, so cameras can be switched off in the demo
     mvdet_meanmax_{full,drop60,drop60_aabl_pl,drop60_aabl,drop60_pl}_e10
+Stage 8 (BEVNET, run only when named with --only), WaveTrack, 80/20, 10 epochs: the same five arms with the original
+BEVNet (ResNet-18, mean/max fusion, CenterNet focal loss, sigma 0.10 m; AABL = BRL focal, PL = focal on logits),
+decoded at BEVNet's 0.4. bevnet_full (stage 1, 40 epochs) stays as the long-schedule reference.
+    bevnet_{full,drop60,drop60_aabl_pl,drop60_aabl,drop60_pl}_e10
 
     python -m training.run_plan                 # everything (WaveTrack)
     python -m training.run_plan --preset wildtrack --dataset <Wildtrack> --runs-dir runs/wildtrack --pseudo-cache <json>
@@ -93,14 +97,19 @@ def robust_runs(arch):
     return runs
 
 
+# The five arms of the 10-epoch comparison: ceiling, floor, method, and each part of the method alone.
+VARIANTS = (
+    ('full', []),
+    ('drop60', ['--drop-ratio', '60']),
+    ('drop60_aabl_pl', DROP_PL),
+    ('drop60_aabl', ['--drop-ratio', '60', '--aabl']),
+    ('drop60_pl', ['--drop-ratio', '60', '--pseudo-cache', '{pseudo}']),
+)
 MEANMAX = [(f'mvdet_meanmax_{variant}_e10', ['--arch', 'mvdet-lite', '--fusion', 'meanmax', *extra, '--epochs', '10'], None)
-           for variant, extra in (
-               ('full', []),
-               ('drop60', ['--drop-ratio', '60']),
-               ('drop60_aabl_pl', DROP_PL),
-               ('drop60_aabl', ['--drop-ratio', '60', '--aabl']),
-               ('drop60_pl', ['--drop-ratio', '60', '--pseudo-cache', '{pseudo}']))]
-ROBUST = robust_runs('mvdet') + robust_runs('mvdetr') + MEANMAX  # only when named with --only
+           for variant, extra in VARIANTS]
+BEVNET = [(f'bevnet_{variant}_e10', ['--arch', 'bevnet', *extra, '--epochs', '10'], None)
+          for variant, extra in VARIANTS]
+ROBUST = robust_runs('mvdet') + robust_runs('mvdetr') + MEANMAX + BEVNET  # only when named with --only
 WAVETRACK_ONLY = {name for name, _, _ in PLAN + ROBUST if '_s4test' in name or name.endswith('_e10')}
 DEMO_NAMES = {
     'mvdetr_full': 'mvdetr_wave_80-20.pt',
@@ -125,6 +134,8 @@ DEMO_NAMES.update({name: f'{name.split("_", 1)[0]}_wave_{name.split("_", 1)[1]}.
 # The demo runs only the mean/max models, under short names: mvdet_meanmax_drop60_aabl_pl_e10 -> mvdet_wave_drop60_aabl_pl.pt
 # (these replace the concat-era files of the same names).
 DEMO_NAMES.update({name: f'mvdet_wave_{name[len("mvdet_meanmax_"):-len("_e10")]}.pt' for name, _, _ in MEANMAX})
+# BEVNet 10-epoch arms, short names too: bevnet_drop60_aabl_pl_e10 -> bevnet_wave_drop60_aabl_pl.pt
+DEMO_NAMES.update({name: f'bevnet_wave_{name[len("bevnet_"):-len("_e10")]}.pt' for name, _, _ in BEVNET})
 
 # BEVNet's per-dataset settings (D:/demo_org train_bev.py, as stored in its wavetrack/wildtrack/multiviewx
 # checkpoints), placed before each run's own arguments so a run's --train-ratio 1.0 still wins.

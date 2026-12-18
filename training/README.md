@@ -98,6 +98,7 @@ WaveTrack, **10 epoch** (lịch AABL + PL gốc của MVDeTr), còn lại là c�
 | `<arch>_drop60_aabl_pl_e10` | + AABL + PL | `<arch>_wave_drop60_aabl_pl_e10.pt` |
 | `<arch>_drop60_aabl_e10`, `<arch>_drop60_pl_e10` | chỉ AABL / chỉ PL | `<arch>_wave_drop60_aabl_e10.pt`, `..._pl_e10.pt` |
 | `mvdet_meanmax_<như trên>_e10` | MVDet-Lite gộp view bằng mean/max như BEVNet (`--fusion meanmax`), tắt được camera trong demo; chỉ chạy khi nêu tên với `--only`. Đây là các model demo dùng | tên gọn `mvdet_wave_<như trên>.pt`, ví dụ `mvdet_wave_drop60_aabl_pl.pt` |
+| `bevnet_<như trên>_e10` | BEVNet gốc (ResNet-18 đầy đủ, mean/max, loss focal; AABL = BRL focal) với cùng 5 thiết lập, 10 epoch; chỉ chạy khi nêu tên với `--only` | tên gọn `bevnet_wave_<như trên>.pt`, ví dụ `bevnet_wave_drop60_aabl_pl.pt` |
 
 Mỗi checkpoint train xong được notebook xuất thêm `<tên>.onnx` cạnh `<tên>.pt` (toàn bộ mô hình, đầu vào của backend
 TensorRT FP16 trong demo) và nén cả hai vào file zip. Checkpoint train ở local thì xuất bằng

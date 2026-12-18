@@ -143,13 +143,14 @@ async function syncScene() {
   $('cameras').replaceChildren();
   $('bev').getContext('2d').clearRect(0, 0, $('bev').width, $('bev').height);
   document.querySelector('.workspace').dataset.dataset = state.dataset || '';
+  modelFormats = value.model_formats || {};
   if (state.dataset) $('model').replaceChildren(...value.checkpoints.map(name => {
     const option = new Option(checkpointLabel(name), name);
     option.title = name;
     return option;
   }));
   else $('model').replaceChildren();
-  $('model').value = state.checkpoint || value.default_checkpoint || '';
+  showCheckpoint(state.checkpoint || value.default_checkpoint || '');
   mapKey = mapImage = renderedGeneration = undefined;
   renderedKey = '';
   lastPeople = [];
@@ -428,9 +429,10 @@ function updateControls() {
   updateDatasetControls(idle, phase);
   $('message').textContent = controlError || state.message;
   $('model').disabled = !idle || !state.dataset || !$('model').options.length;
+  $('model-format').disabled = $('model').disabled;
   $('load').disabled = $('model').disabled;
   if (state.checkpoint && state.checkpoint !== shownCheckpoint) {
-    $('model').value = state.checkpoint;
+    showCheckpoint(state.checkpoint);
     shownCheckpoint = state.checkpoint;
   }
   updateModelPending();
@@ -447,7 +449,9 @@ function updateControls() {
     option.title = unavailable || '';
   }
   // Which file the running model was read from, then why an option is unavailable.
-  const notes = [state.model_file && `Running ${state.model_file}.`,
+  const onnx = state.model_file?.endsWith('.onnx');
+  const notes = [state.model_file && (onnx ? `Running ${state.model_file}: the whole model on TensorRT FP16.`
+                                           : `Running ${state.model_file}.`),
                  ...Object.values(state.inference_backends || {})].filter(Boolean);
   backendNote.hidden = !notes.length;
   backendNote.textContent = [...new Set(notes)].join(' ');
@@ -539,18 +543,46 @@ async function render() {
   }
 }
 
-let shownCheckpoint;
+let shownCheckpoint, modelFormats = {};
+const stemOf = name => name.replace(/\.(pt|onnx)$/, '');
+// Model file: <name>.pt runs the original pipeline (PyTorch, channels-last or TensorRT FP16 backbone);
+// <name>.onnx is the separate option that runs the whole exported model as one TensorRT FP16 engine.
+function chosenCheckpoint() {
+  const entry = $('model').value;
+  return entry ? `${stemOf(entry)}.${$('model-format').value}` : '';
+}
+function updateFormatOptions() {
+  const formats = modelFormats[$('model').value] || ['pt'];
+  for (const option of $('model-format').options) {
+    option.disabled = !formats.includes(option.value);
+    option.title = option.disabled ? `No ${stemOf($('model').value)}.${option.value} in checkpoints/` : '';
+  }
+  if (!formats.includes($('model-format').value)) $('model-format').value = formats[0];
+  const note = $('model-format-note');
+  note.hidden = formats.length > 1;
+  note.textContent = formats.includes('onnx') ? 'Only the .onnx file exists for this model.'
+    : `No .onnx file. Export it with: python -m realtime_demo.export_onnx ${stemOf($('model').value)}.pt`;
+}
+function showCheckpoint(name) {
+  const entry = [...$('model').options].find(option => stemOf(option.value) === stemOf(name));
+  if (!entry) return;
+  $('model').value = entry.value;
+  $('model-format').value = name.endsWith('.onnx') ? 'onnx' : 'pt';
+  updateFormatOptions();
+}
 // Choosing a checkpoint does nothing until Load model is clicked (unlike Inference backend, which applies at once).
 // Say so whenever the menu and the running model disagree, so a demo never runs the wrong model unnoticed.
 function updateModelPending() {
-  const chosen = $('model').value;
+  const chosen = chosenCheckpoint();
   const pending = Boolean(state?.checkpoint && chosen && chosen !== state.checkpoint && state.phase !== 'loading');
   $('model-pending').hidden = !pending;
-  if (pending) $('model-pending').textContent = `Not loaded yet. Running: ${checkpointLabel(state.checkpoint)}. Click Load model.`;
+  if (pending) $('model-pending').textContent =
+    `Not loaded yet. Running: ${checkpointLabel(state.checkpoint)} (${state.checkpoint.split('.').pop()}). Click Load model.`;
   $('load').classList.toggle('needed', pending);
 }
-$('model').onchange = updateModelPending;
-$('load').onclick = () => action('load', {checkpoint: $('model').value});
+$('model').onchange = () => { updateFormatOptions(); updateModelPending(); };
+$('model-format').onchange = updateModelPending;
+$('load').onclick = () => action('load', {checkpoint: chosenCheckpoint()});
 $('inference-backend').onchange = async event => {
   const backend = event.target.value;
   backendPending = true;

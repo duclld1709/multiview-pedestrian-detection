@@ -1,31 +1,40 @@
-"""Optional CUDA inference backends for the demo."""
+"""Optional CUDA inference backends for the demo.
+
+The model file picks the pipeline:
+  <name>.pt    the demo's original backends: PyTorch, channels-last, or TensorRT FP16 for the image backbone
+               (built from the .pt in memory; ground projection, view fusion and BEV head stay in PyTorch).
+  <name>.onnx  the whole detector exported by realtime_demo/export_onnx.py, run as one TensorRT FP16 engine.
+"""
 
 from copy import deepcopy
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from importlib.util import find_spec
+from io import BytesIO
 import json
 from pathlib import Path
 from uuid import uuid4
 
 import torch
+from torch import nn
 
 
-# The backend also picks the model file: PyTorch backends read <name>.pt, TensorRT reads only <name>.onnx.
 BACKENDS = {
-    'pytorch': 'PyTorch .pt (FP16 on CUDA)',
-    'channels_last': 'PyTorch .pt channels-last + cuDNN',
-    'tensorrt': 'TensorRT FP16 .onnx',
+    'pytorch': 'PyTorch (FP16 on CUDA)',
+    'channels_last': 'PyTorch channels-last + cuDNN',
+    'tensorrt': 'TensorRT FP16',
 }
 TENSORRT_INSTALL = "Install TensorRT and ONNX in the demo environment (see README)."
+ONNX_ONLY_TENSORRT = 'The .onnx model file runs on TensorRT FP16 only. Choose the .pt file to use PyTorch.'
 
 
-def backend_error(name, device, files=None):
-    """Why a backend cannot run; `files` = {'pt': Path | None, 'onnx': Path | None} of the model."""
-    if files is not None and name == 'tensorrt' and files['onnx'] is None:
-        stem = files['pt'].stem
-        return f'No {stem}.onnx. Export it with: python -m realtime_demo.export_onnx {stem}.pt'
-    if files is not None and name != 'tensorrt' and files['pt'] is None:
-        return f'No {files["onnx"].stem}.pt. This model has only the ONNX file.'
+def is_onnx(path):
+    return path is not None and Path(path).suffix == '.onnx'
+
+
+def backend_error(name, device, model_file=None):
+    """Why `name` cannot run the model file `model_file` (.pt: every backend; .onnx: TensorRT FP16 only)."""
+    if is_onnx(model_file) and name != 'tensorrt':
+        return ONNX_ONLY_TENSORRT
     if name == 'pytorch':
         return None
     if device.type != 'cuda':
@@ -37,14 +46,18 @@ def backend_error(name, device, files=None):
 
 class Inference:
     def __init__(self, name, model, device, checkpoint, size, cameras, cache_dir, grid=None):
-        if error := backend_error(name, device):
+        if error := backend_error(name, device, checkpoint):
             raise ValueError(error)
         self.model = model
         self.tensorrt = None
+        self.whole_model = False
         if name == 'channels_last':
             self.model = deepcopy(model).to(memory_format=torch.channels_last)
-        elif name == 'tensorrt':
+        elif name == 'tensorrt' and is_onnx(checkpoint):
             self.tensorrt = TensorRTModel(model, device, checkpoint, size, cameras, cache_dir, grid)
+            self.whole_model = True
+        elif name == 'tensorrt':
+            self.tensorrt = TensorRTFeatures(model, device, Path(checkpoint), size, cameras, cache_dir)
         self.name = name
 
     def __call__(self, images, grids):
@@ -60,8 +73,16 @@ class Inference:
             finally:
                 torch.backends.cudnn.benchmark = benchmark
                 torch.backends.cudnn.benchmark_limit = limit
-        if self.tensorrt is not None:
+        if self.whole_model:
             return self.tensorrt(images, grids)
+        if self.tensorrt is not None:
+            with torch.cuda.stream(self.tensorrt.stream):
+                features = self.tensorrt(images.flatten(0, 1))
+                logits = self.model.ground_logits(features, grids)
+            consumer = torch.cuda.current_stream(images.device)
+            consumer.wait_stream(self.tensorrt.stream)
+            logits.record_stream(consumer)
+            return logits
         return self.model(images, grids)
 
 
@@ -70,7 +91,7 @@ class TensorRTModel:
 
     The ONNX file (realtime_demo/export_onnx.py) holds backbone, ground projection, view fusion
     and BEV head, so TensorRT runs every step from camera images to the BEV heatmap. The .pt file
-    is not read: `model` is the OnnxDetector the engine built from the same file's metadata.
+    is not read: `model` is the OnnxDetector built from the same file's metadata.
     """
     MAX_BATCH = 8
 
@@ -188,3 +209,88 @@ class TensorRTModel:
                 tensor.record_stream(producer)
         logits = [tensors[0] for tensors in outputs]
         return logits[0] if len(logits) == 1 else torch.cat(logits)
+
+
+class TensorRTFeatures:
+    """The image backbone of a .pt model as a TensorRT FP16 engine (the demo's original TensorRT path)."""
+
+    def __init__(self, model, device, checkpoint, size, cameras, cache_dir):
+        try:
+            import tensorrt as trt
+        except (ImportError, OSError) as exc:
+            raise RuntimeError(f'Could not load TensorRT. {TENSORRT_INSTALL} {exc}') from exc
+
+        self.logger = trt.Logger(trt.Logger.ERROR)
+        self.runtime = trt.Runtime(self.logger)
+        self.stream = torch.cuda.Stream(device=device)
+        with checkpoint.open('rb') as weights:
+            digest = file_digest(weights, 'sha256').hexdigest()
+        gpu = torch.cuda.get_device_properties(device)
+        # Invalidate cached engines when shape, weights, runtime or GPU changes.
+        signature = (1, digest, size, cameras, trt.__version__, torch.__version__,
+                     gpu.name, gpu.major, gpu.minor)
+        key = sha256(repr(signature).encode()).hexdigest()[:24]
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        path = cache_dir / f'{key}.plan'
+        self.engine = self.runtime.deserialize_cuda_engine(path.read_bytes()) if path.is_file() else None
+        if self.engine is None:
+            plan = self._build(trt, model, device, size, cameras)
+            self.engine = self.runtime.deserialize_cuda_engine(plan)
+            if self.engine is None:
+                raise RuntimeError('TensorRT could not load the engine it built.')
+            temporary = path.with_suffix(f'.{uuid4().hex}.tmp')
+            try:
+                temporary.write_bytes(plan)
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        self.context = self.engine.create_execution_context()
+        if self.context is None:
+            raise RuntimeError('TensorRT could not allocate its inference context.')
+        if any(self.engine.get_tensor_dtype(name) != trt.float16 for name in ('images', 'features')):
+            raise RuntimeError('TensorRT engine inputs and outputs must use FP16.')
+        self.max_views = cameras
+
+    def _build(self, trt, model, device, size, cameras):
+        width, height = size
+        backbone = deepcopy(nn.Sequential(model.backbone, model.reduce)).half().eval()
+        example = torch.zeros((cameras, 3, height, width), device=device, dtype=torch.float16)
+        graph = BytesIO()
+        with torch.no_grad():
+            torch.onnx.export(backbone, (example,), graph, dynamo=False, opset_version=17,
+                              input_names=['images'], output_names=['features'],
+                              dynamic_axes={'images': {0: 'views'}, 'features': {0: 'views'}})
+        builder = trt.Builder(self.logger)
+        network = builder.create_network()
+        parser = trt.OnnxParser(network, self.logger)
+        if not parser.parse(graph.getvalue()):
+            errors = '\n'.join(str(parser.get_error(i)) for i in range(parser.num_errors))
+            raise RuntimeError(f'TensorRT could not parse the backbone. {errors}')
+        config = builder.create_builder_config()
+        config.set_flag(trt.BuilderFlag.FP16)
+        config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 1 << 30)
+        profile = builder.create_optimization_profile()
+        shape = (3, height, width)
+        # Each frame is independent until view fusion. Optimize for one full camera set.
+        profile.set_shape('images', (1, *shape), (cameras, *shape), (cameras, *shape))
+        config.add_optimization_profile(profile)
+        plan = builder.build_serialized_network(network, config)
+        if plan is None:
+            raise RuntimeError('TensorRT could not build an FP16 backbone for this input size.')
+        return bytes(plan)
+
+    def __call__(self, images):
+        features = []
+        for views in images.split(self.max_views):
+            if views.data_ptr() % 256:
+                views = views.clone()
+            if not self.context.set_input_shape('images', tuple(views.shape)):
+                raise RuntimeError('TensorRT rejected the input shape.')
+            output = views.new_empty(tuple(self.context.get_tensor_shape('features')))
+            if not (self.context.set_tensor_address('images', views.data_ptr())
+                    and self.context.set_tensor_address('features', output.data_ptr())):
+                raise RuntimeError('TensorRT rejected the input or output buffer.')
+            if not self.context.execute_async_v3(self.stream.cuda_stream):
+                raise RuntimeError('TensorRT backbone execution failed.')
+            features.append(output)
+        return features[0] if len(features) == 1 else torch.cat(features)
