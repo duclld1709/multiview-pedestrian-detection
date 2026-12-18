@@ -116,7 +116,8 @@ function checkpointLabel(name) {
     return [model, 'WaveTrack', detail, wave[4] && '10 epochs'].filter(Boolean).join(' · ');
   }
   const match = /^(?:(bevnet|mvdet|mvdetr)_)?(wavetrack|wildtrack|multiviewx)_lite(?:_(split80|drop60|drop60_aabl_pl))?\.pt$/.exec(name);
-  if (!match) return name;
+  // The BEVNet checkpoints without an architecture prefix (wavetrack_lite.pt) keep their file name, as before.
+  if (!match || !match[1]) return name;
   const [, arch, dataset, variant] = match;
   const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[arch || 'bevnet'];
   const data = {wavetrack: 'WaveTrack', wildtrack: 'Wildtrack', multiviewx: 'MultiviewX'}[dataset];
@@ -144,11 +145,7 @@ async function syncScene() {
   $('bev').getContext('2d').clearRect(0, 0, $('bev').width, $('bev').height);
   document.querySelector('.workspace').dataset.dataset = state.dataset || '';
   modelFormats = value.model_formats || {};
-  if (state.dataset) $('model').replaceChildren(...value.checkpoints.map(name => {
-    const option = new Option(checkpointLabel(name), name);
-    option.title = name;
-    return option;
-  }));
+  if (state.dataset) $('model').replaceChildren(...value.checkpoints.map(name => new Option(checkpointLabel(name), name)));
   else $('model').replaceChildren();
   showCheckpoint(state.checkpoint || value.default_checkpoint || '');
   mapKey = mapImage = renderedGeneration = undefined;
