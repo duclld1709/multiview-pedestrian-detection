@@ -303,6 +303,33 @@ main {
   font-size: clamp(8px, 1cqh, 12px);
   font-variant-numeric: tabular-nums;
 }
+/* Name of the running model, in the free band above the WaveTrack map. */
+.bev-model {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid #566574;
+  border-radius: 5px;
+  background: #0a101be8;
+  font-size: clamp(9px, 1.2cqh, 14px);
+}
+.bev-model span { color: var(--muted); flex: none; }
+.bev-model strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bev-model.pending strong { color: var(--muted); font-weight: 500; }
+/* Layouts without free space above the map: overlay its top edge instead. */
+.workspace:is([data-dataset=wildtrack], [data-dataset=multiviewx], .focused) .bev-model {
+  left: 6px;
+  right: auto;
+  bottom: auto;
+  top: max(8px, 3%);
+  max-width: calc(100% - 12px);
+}
 .bev-metrics div { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .bev-metrics dt { color: var(--muted); }
 .bev-metrics dd { margin: 0; text-align: right; font-weight: 650; white-space: nowrap; }
@@ -378,4 +405,8 @@ main {
     grid-area: 5 / 1 / 6 / -1;
     width: min(100%, calc((100cqh - 24px) * 3.2 / 7.2));
   }
+}
+
+@media (max-width: 650px) and (orientation: portrait) {
+  .bev-model { left: max(6px, 3%); right: auto; bottom: auto; top: max(6px, 3%); max-width: calc(100% - 12px); }
 }

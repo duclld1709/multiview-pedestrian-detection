@@ -140,6 +140,7 @@
     <section class="workspace" aria-label="Camera feeds and bird’s-eye view">
       <div id="cameras" class="camera-grid"></div>
       <aside class="bev-area" aria-label="BEV">
+        <div id="bev-model" class="bev-model" role="status" aria-live="polite"><span>Model</span><strong id="bev-model-name">None loaded</strong></div>
         <canvas id="bev" width="536" height="536" aria-label="Bird’s-eye view with the region of interest, camera directions, and pedestrian positions"></canvas>
         <dl class="bev-metrics"><div><dt>Display FPS</dt><dd id="fps">—</dd></div><div><dt>GPU / batch</dt><dd id="gpu">—</dd></div></dl>
       </aside>

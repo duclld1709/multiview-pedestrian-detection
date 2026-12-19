@@ -402,6 +402,10 @@ function updateControls() {
     $('model').value = state.checkpoint;
     shownCheckpoint = state.checkpoint;
   }
+  const modelName = phase === 'loading' ? `Loading ${$('model').value || 'model'}…` : state.checkpoint || 'None loaded';
+  $('bev-model-name').textContent = modelName;
+  $('bev-model-name').title = modelName;
+  $('bev-model').classList.toggle('pending', phase === 'loading' || !state.checkpoint);
   $('model-fallback').hidden = !state.using_wave_weights;
   if (state.using_wave_weights) $('model-fallback').textContent = 'Using WaveTrack weights for this dataset';
   const backend = $('inference-backend');

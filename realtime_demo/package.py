@@ -24,6 +24,7 @@ def main():
     package_files = [p for p in (root / 'multiview_detector').rglob('*.py') if p.name != 'legacy.py']
     demo = root / 'realtime_demo'
     demo_files = [p for p in demo.glob('*.py')] + [p for p in (demo / 'web').iterdir() if p.is_file()]
+    demo_files += sorted((demo / 'scenarios').glob('*.json'))  # shared demo scenarios, per dataset
     weights = [root / 'checkpoints' / name for name in CHECKPOINTS.values()]
     readme = demo / 'README.md'
     if not readme.is_file():
