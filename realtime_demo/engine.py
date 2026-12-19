@@ -17,6 +17,7 @@ import torch
 from calib import load_calibration
 from cylinders import cylinder_box
 from multiview_detector.models.checkpoint import load_bevnet, load_checkpoint
+from multiview_detector.utils.bev_tracker import BevTracker
 from multiview_detector.utils.heatmap import decode
 from multiview_detector.utils.projection import camera_grids
 from realtime_demo.cache import CACHE_FPS, MAX_CACHE_BYTES, FrameCache, atomic_json
@@ -79,6 +80,11 @@ class Engine:
         self.metrics = dict(processing_fps=0, delivered_fps=0, infer_ms=0, cache_ms=0, post_ms=0, batch_ms=0)
         self.worker = None
         self.checkpoint = None
+        # Causal tracking (post-processing, always on; the page has no control for it, /api/tracking still exists):
+        # plain detections are kept as they are; it only adds weak peaks that continue a track and people coasting
+        # through a merge. It runs only for drop + AABL + PL checkpoints (see tracking_applies); other models keep
+        # the plain decode.
+        self.tracking, self.tracker = True, None
         self.mode = 'realtime'
         self.playhead_frame = 0.0
         self.clock_started = None
@@ -257,6 +263,7 @@ class Engine:
                 self.model, self.grid = model, grid
                 self.inference, self.model_file = runtime, file.name
                 self.device, self.thresh = device, ckpt.get('thresh', .4)
+                self.tracker = self._new_tracker()
                 self.grids = grids
                 self.view_rank = view_rank
                 self.source_kind = kind
@@ -536,20 +543,48 @@ class Engine:
         infer_ms = (time.perf_counter() - t) * 1000
         return heat, cache_ms, infer_ms
 
-    def _detections(self, heat):
+    def _new_tracker(self):
+        maximum = 100 if getattr(self, 'dataset', None) and self.dataset.key != 'wavetrack' else 20
+        return BevTracker(self.grid, high=self.thresh, roi=self.roi, max_det=2 * maximum)
+
+    def tracking_applies(self):
+        """Tracking is used only with drop + AABL + PL checkpoints (e.g. mvdet_wave_drop60_aabl_pl)."""
+        stem = Path(self.model_file or '').stem
+        return 'drop' in stem and 'aabl_pl' in stem
+
+    def set_tracking(self, enabled):
+        if not isinstance(enabled, bool):
+            raise ValueError('Tracking must be on or off.')
+        with self.lock:
+            self.tracking = enabled
+            self.tracker = self._new_tracker() if self.model is not None else None
+            if not enabled:
+                self.message = 'Causal tracking off.'
+            elif self.model is not None and not self.tracking_applies():
+                self.message = 'Causal tracking on; it is used only with drop + AABL + PL models.'
+            else:
+                self.message = 'Causal tracking on.'
+
+    def _detections(self, heat, frames=None, fps=None):
         # One GPU-to-CPU copy per batch; decode small heatmaps without repeated CUDA synchronizations.
         heat = heat.cpu()
         output = []
-        for h in heat:
+        tracker = self.tracker if self.tracking and frames is not None and self.tracking_applies() else None
+        for n, h in enumerate(heat):
             people = []
             maximum = 100 if getattr(self, 'dataset', None) and self.dataset.key != 'wavetrack' else 20
-            for X, Y, score in decode(h, self.grid, self.thresh, min_dist=.3, max_det=maximum):
+            found = (tracker(h, frames[n] / fps) if tracker is not None else
+                     [(X, Y, score, 'strong') for X, Y, score in
+                      decode(h, self.grid, self.thresh, min_dist=.3, max_det=maximum)])
+            for X, Y, score, kind in found:
+                if not self.roi.contains(X, Y):
+                    continue  # the BEV grid reaches 0.5 m past the ROI; people outside the ROI are not shown
                 boxes = {}
                 for k in self.selected:
                     box = cylinder_box(self.cams[k], np.array([X, Y]), .25, 1.8)[0]
                     if box is not None:
                         boxes[str(k)] = [float(v) for v in box]
-                people.append(dict(x=X, y=Y, score=score, boxes=boxes,
+                people.append(dict(x=X, y=Y, score=score, boxes=boxes, kind=kind,
                                    inside=bool(self.roi.contains(X, Y))))
             output.append(people)
         return output
@@ -823,7 +858,7 @@ class Engine:
                 heat, cache_ms, infer_ms = self._forward(frame, 1, selected, array)
                 cache_ms += (gpu_begin - t) * 1000
             post = time.perf_counter()
-            people = self._detections(heat)[0]
+            people = self._detections(heat, [frame], source_fps)[0]
             finished = time.perf_counter()
             measured_cycle = min(.25, finished - gpu_begin)
             gpu_cycle_s = .7 * gpu_cycle_s + .3 * measured_cycle if gpu_cycle_s else measured_cycle
@@ -880,7 +915,7 @@ class Engine:
                 heat, cache_ms, infer_ms = self._forward(start, count, selected, array)
                 cache_ms += (gpu_begin - t) * 1000
             post = time.perf_counter()
-            detections = self._detections(heat)
+            detections = self._detections(heat, range(start, start + count), source_fps)
             post_ms = (time.perf_counter() - post) * 1000
             batch_ms = (time.perf_counter() - t) * 1000
             for j, people in enumerate(detections):
@@ -946,7 +981,8 @@ class Engine:
                         benchmark=list(self.benchmark_rows), latency_budget_ms=self.latency_ms,
                         device=str(self.device) if self.model is not None else None,
                         inference_backend=self.inference.name if self.inference is not None else 'pytorch',
-                        model_file=self.model_file,
+                        model_file=self.model_file, tracking=self.tracking,
+                        tracking_active=self.tracking and self.model is not None and self.tracking_applies(),
                         inference_backends={
                             name: backend_error(name, self.device, self.model_file)
                             for name in BACKENDS

@@ -137,6 +137,8 @@ class Handler(SimpleHTTPRequestHandler):
             workspace.select_source(body.get('source'))
         elif action == '/api/inference-backend':
             workspace.set_backend(body.get('backend'))
+        elif action == '/api/tracking':
+            engine.set_tracking(body.get('enabled'))
         elif action == '/api/mp4-options':
             engine.configure_mp4(body.get('fused_remap'), body.get('prefetch'))
         elif action == '/api/scenarios/save':

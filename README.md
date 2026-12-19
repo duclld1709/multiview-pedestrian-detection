@@ -168,6 +168,21 @@ Trên Windows, cài hai gói sau vào môi trường demo để bật TensorRT, 
 uv pip install --python .\.venv-mvpd\Scripts\python.exe "tensorrt-cu12>=10,<11" onnx
 ```
 
+## Phím 1–6: phát từ các cảnh dừng
+
+Nhấn **1–6** (hàng số hoặc bàn phím số) để phát từ 6 cảnh dừng (các kịch bản ngắn dưới 1 s, theo thứ tự trong `realtime_demo/scenarios/<dataset>.json`; với WaveTrack: 1 = A 796 s, 2 = B 773 s, 3 = C 752 s, 4 = D 723 s, 5 = T1 660 s, 6 = T2 625 s). Demo dừng nếu đang chạy, thoát kịch bản đang chọn, tua tới thời điểm bắt đầu của cảnh rồi **phát tiếp liên tục** từ đó, thay vì chỉ hiện một frame. Phím không có tác dụng khi con trỏ đang ở ô nhập hoặc ô chọn.
+
+## Causal tracking (hậu xử lý, luôn bật cho drop + AABL + PL)
+
+- **Chỉ áp dụng cho model drop + AABL + PL** (tên checkpoint có `drop` và `aabl_pl`, ví dụ `mvdet_wave_drop60_aabl_pl`, cả `.pt` lẫn `.onnx`), và luôn bật. Các model khác luôn dùng decode gốc. Giao diện không có nút bật/tắt; muốn tắt để thử thì gọi `POST /api/tracking` với `{"enabled": false}`.
+- **Hiển thị:** người do tracker thêm vào được vẽ như mọi người khác (nét liền, nhãn là giá trị heatmap).
+- **Ngoài ROI:** demo không hiển thị detection nào nằm ngoài ROI, với mọi model và cả khi tắt tracking. Lưới BEV rộng hơn ROI 0,5 m mỗi phía nên model vẫn có thể bắt người ở đó; khi tính MODA, những detection này vẫn bị tính là FP.
+- **Cách hoạt động** (`multiview_detector/utils/bev_tracker.py`, chỉ dùng các frame đã qua): mọi detection gốc (ngưỡng của checkpoint, thường là 0,4) được giữ nguyên. Tracker chỉ **thêm** người, và chỉ thêm người **bên trong ROI**. Tracker thêm hai loại:
+  - đỉnh yếu (0,2–0,4) nối tiếp một track đã xác nhận;
+  - người bị dính vào đốm của người bên cạnh: track được giữ ở vị trí dự đoán tối đa 5 s.
+- **Khởi động lại:** tua hoặc nhảy quá 1,5 s thì tracker khởi động lại, nên muốn thấy tác dụng phải phát liên tục vài giây trước cảnh cần xem.
+- **Đánh giá:** `outputs/demo_rehearsal/onnx_validation/track_eval.py`.
+
 ## Tạo cache toàn bộ dataset
 
 Tạm dừng inference rồi vào **Settings → FP16 cache**. Nhập đường dẫn thư mục, chọn FPS và bấm **Generate**. Demo lấy mẫu từ đầu đến hết bản ghi đồng bộ ở FPS đã chọn, dựa trên nguồn và kích thước đầu vào đang dùng. FPS có thể là số thập phân từ trên 0 đến FPS của nguồn. Phần ước tính dung lượng hiển thị kích thước tensor FP16, cộng thêm dung lượng JPEG xem trước khi ghi cache.

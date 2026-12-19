@@ -766,7 +766,42 @@ document.addEventListener('click', event => {
   const active = event.target.closest('.menu');
   for (const menu of menus) if (menu !== active) menu.open = false;
 });
+// Keys 1-6 (top row or numpad): the six pause scenes (scenarios shorter than 1 s, in file order). Instead of showing
+// the single frame, leave any active scenario, seek to the scene's start and keep inferring from there.
+let scenePending = false;
+const pauseScenes = () => (state?.scenarios || []).filter(scene => scene.end_s - scene.start_s < 1).slice(0, 6);
+async function waitForPhase(phases) {
+  for (let i = 0; i < 100 && !phases.includes(state.phase); i++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    acceptState(await api('state'));
+  }
+  updateControls();
+  return phases.includes(state.phase);
+}
+async function playScene(scene) {
+  scenePending = true;
+  try {
+    if (state.phase === 'running' && !await action('pause')) return;
+    if (!await waitForPhase(['paused'])) return;
+    if (state.active_scenario && !await action('scenarios/select', {id: null})) return;
+    const frame = Math.min(state.total_frames - 1, Math.ceil(scene.start_s * state.source_fps - 1e-9));
+    if (await action('config', {frame})) await action('resume');
+  } finally {
+    scenePending = false;
+  }
+}
 document.addEventListener('keydown', event => {
+  const sceneIndex = '123456'.indexOf(event.key);
+  if (event.key.length === 1 && sceneIndex >= 0 && !event.repeat && !event.ctrlKey && !event.altKey &&
+      !event.metaKey && !event.target.closest('input, select, textarea, [contenteditable="true"]') &&
+      state?.device && ['paused', 'running'].includes(state.phase) && !scenePending) {
+    const scene = pauseScenes()[sceneIndex];
+    if (scene) {
+      event.preventDefault();
+      playScene(scene);
+    }
+    return;
+  }
   if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey &&
       state?.phase === 'paused' && lastPeople.length && displayedPrediction === predictionKey(state) &&
       !rendering && !menus.some(menu => menu.open) && !document.querySelector('dialog[open]') &&
