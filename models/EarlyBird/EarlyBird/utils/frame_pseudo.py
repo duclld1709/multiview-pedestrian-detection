@@ -34,7 +34,7 @@ def load_annotation(anno_dir, name):
 
 
 class FramePseudoLoss(nn.Module):
-    """Confidence-weighted native BEV loss, normalized independently per frame."""
+    """Native BEV pseudo loss, normalized independently per frame."""
     def __init__(self, kind='focal_logits', weight=0.1):
         super().__init__()
         if kind not in ('mse', 'focal_logits', 'focal_probs'):
@@ -45,26 +45,26 @@ class FramePseudoLoss(nn.Module):
         self.weight = weight
 
     def forward(self, prediction, target, confidence):
+        # Keep confidence in the signature for existing callers; YOLO confidence
+        # maps do not weight the pseudo loss.
         if prediction.shape[0] == 0:
             return prediction.sum() * 0
         # Compute logs and reductions in float32 under mixed precision.
         if prediction.dtype in (torch.float16, torch.bfloat16):
             prediction = prediction.float()
         target = target.to(prediction)
-        confidence = confidence.to(prediction)
         if target.shape[-2:] != prediction.shape[-2:]:
             size = prediction.shape[-2:]
             target = F.interpolate(target, size=size, mode='nearest')
-            confidence = F.interpolate(confidence, size=size, mode='nearest')
         if self.kind == 'mse':
-            losses = (confidence * (prediction - target).square()).flatten(1).mean(1)
+            losses = (prediction - target).square().flatten(1).mean(1)
         else:
             probability = prediction.sigmoid() if self.kind == 'focal_logits' else prediction
             probability = probability.clamp(1e-4, 1 - 1e-4)
             peaks = target.eq(1)
             positive = -(1 - probability).square() * probability.log()
             negative = -(1 - target).pow(4) * probability.square() * (-probability).log1p()
-            weighted = confidence * torch.where(peaks, positive, negative)
+            weighted = torch.where(peaks, positive, negative)
             losses = weighted.flatten(1).sum(1) / peaks.flatten(1).sum(1).clamp_min(1)
         return self.weight * losses.mean()
 
