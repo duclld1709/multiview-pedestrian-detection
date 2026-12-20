@@ -103,9 +103,10 @@ function makeCards() {
 }
 
 function checkpointLabel(name) {
-  // Use the checkpoint filename as the display name, including its actual file format.
-  return name;
+  // Show the model name without its file extension; the Model file menu says .pt or .onnx.
+  return (name || '').replace(/\.(pt|onnx)$/, '');
 }
+const formatLabel = name => (name || '').endsWith('.onnx') ? 'ONNX' : 'PyTorch';
 
 async function syncScene() {
   if (sceneRevision === state.scene_revision) return;
@@ -424,8 +425,8 @@ function updateControls() {
   }
   // Which file the running model was read from, then why an option is unavailable.
   const onnx = state.model_file?.endsWith('.onnx');
-  const notes = [state.model_file && (onnx ? `Running ${state.model_file}: the whole model on TensorRT FP16.`
-                                           : `Running ${state.model_file}.`),
+  const notes = [state.model_file && (onnx ? `Running ${checkpointLabel(state.model_file)}: the whole model on TensorRT FP16.`
+                                           : `Running ${checkpointLabel(state.model_file)} (PyTorch checkpoint).`),
                  ...Object.values(state.inference_backends || {})].filter(Boolean);
   backendNote.hidden = !notes.length;
   backendNote.textContent = [...new Set(notes)].join(' ');
@@ -551,7 +552,7 @@ function updateModelPending() {
   const pending = Boolean(state?.checkpoint && chosen && chosen !== state.checkpoint && state.phase !== 'loading');
   $('model-pending').hidden = !pending;
   if (pending) $('model-pending').textContent =
-    `Not loaded yet. Running: ${checkpointLabel(state.checkpoint)} (${state.checkpoint.split('.').pop()}). Click Load model.`;
+    `Not loaded yet. Running: ${checkpointLabel(state.checkpoint)} (${formatLabel(state.checkpoint)}). Click Load model.`;
   $('load').classList.toggle('needed', pending);
 }
 $('model').onchange = () => { updateFormatOptions(); updateModelPending(); };
