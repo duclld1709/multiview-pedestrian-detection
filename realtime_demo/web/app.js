@@ -103,31 +103,8 @@ function makeCards() {
 }
 
 function checkpointLabel(name) {
-  // A model that has only its .onnx file is labelled like the .pt it was exported from.
-  if (name.endsWith('.onnx')) return `${checkpointLabel(name.slice(0, -5) + '.pt')} · ONNX`;
-  const wave = /^(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test|full|80-20|drop60|drop60_aabl_pl|drop60_aabl|drop60_pl)(?:_e(\d+))?\.pt$/.exec(name);
-  if (wave) {
-    const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[wave[1]] + (wave[2] ? ' mean/max' : '');
-    const detail = {
-      s4test: 'S4 test', full: '80/20 · full labels', '80-20': '80/20',
-      drop60: '80/20 · drop 60%', drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
-      drop60_aabl: '80/20 · drop 60% + AABL', drop60_pl: '80/20 · drop 60% + PL',
-    }[wave[3]];
-    return [model, 'WaveTrack', detail, wave[4] && `${wave[4]} epochs`].filter(Boolean).join(' · ');
-  }
-  const match = /^(?:(bevnet|mvdet|mvdetr)_)?(wavetrack|wildtrack|multiviewx)_lite(?:_(split80|drop60|drop60_aabl_pl))?\.pt$/.exec(name);
-  // The BEVNet checkpoints without an architecture prefix (wavetrack_lite.pt) keep their file name, as before.
-  if (!match || !match[1]) return name;
-  const [, arch, dataset, variant] = match;
-  const model = {bevnet: 'BEVNet', mvdet: 'MVDet', mvdetr: 'MVDeTr'}[arch || 'bevnet'];
-  const data = {wavetrack: 'WaveTrack', wildtrack: 'Wildtrack', multiviewx: 'MultiviewX'}[dataset];
-  const detail = {
-    split80: '80/20',
-    drop60: '80/20 · drop 60%',
-    drop60_aabl_pl: '80/20 · drop 60% + AABL/PL',
-  }[variant] || (dataset === 'wavetrack'
-    ? (arch === 'mvdet' || arch === 'mvdetr' ? 'all frames' : !arch ? 'S4 test' : '') : '');
-  return [model, data, detail].filter(Boolean).join(' · ');
+  // Use the checkpoint filename as the display name, including its actual file format.
+  return name;
 }
 
 async function syncScene() {
@@ -790,7 +767,25 @@ async function playScene(scene) {
     scenePending = false;
   }
 }
+// Space: Pause / Resume, like the play button. Not while typing in a field, inside an open menu or dialog (the
+// timeline slider keeps focus after a seek, so it is not excluded); the default is prevented on keydown and keyup so
+// a focused button is not activated as well.
+let spaceHandled = false;
+document.addEventListener('keyup', event => {
+  if (event.code === 'Space' && spaceHandled) {
+    spaceHandled = false;
+    event.preventDefault();
+  }
+});
 document.addEventListener('keydown', event => {
+  if (event.code === 'Space' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+      !event.target.closest('input:not([type="range"]), select, textarea, [contenteditable="true"]') &&
+      !menus.some(menu => menu.open) && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    spaceHandled = true;
+    if (!event.repeat && !scenePending && !$('toggle').disabled) $('toggle').click();
+    return;
+  }
   const sceneIndex = '123456'.indexOf(event.key);
   if (event.key.length === 1 && sceneIndex >= 0 && !event.repeat && !event.ctrlKey && !event.altKey &&
       !event.metaKey && !event.target.closest('input, select, textarea, [contenteditable="true"]') &&

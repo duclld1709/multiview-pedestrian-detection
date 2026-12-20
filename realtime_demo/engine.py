@@ -548,7 +548,7 @@ class Engine:
         return BevTracker(self.grid, high=self.thresh, roi=self.roi, max_det=2 * maximum)
 
     def tracking_applies(self):
-        """Tracking is used only with drop + AABL + PL checkpoints (e.g. mvdet_wave_drop60_aabl_pl)."""
+        """Tracking is used only with drop + AABL + PL checkpoints (e.g. mvdet_wavetrack_drop60_aabl_pl)."""
         stem = Path(self.model_file or '').stem
         return 'drop' in stem and 'aabl_pl' in stem
 

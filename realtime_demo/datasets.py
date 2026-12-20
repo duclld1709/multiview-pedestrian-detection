@@ -15,10 +15,17 @@ from calib import Camera, Roi, load_calibration
 
 
 CHECKPOINTS = {
-    # The demo runs the MVDet-Lite mean/max models trained by training/train_wavetrack_lite.ipynb.
-    'wavetrack': 'mvdet_wave_drop60_aabl_pl.pt',
-    'wildtrack': 'wildtrack_lite.pt',
-    'multiviewx': 'multiviewx_lite.pt',
+    # WaveTrack opens with mvdet_wavetrack.pt (the former wavetrack_lite.pt); the drop60 models are in the list.
+    'wavetrack': 'mvdet_wavetrack.pt',
+    'wildtrack': 'mvdet_wildtrack.pt',
+    'multiviewx': 'mvdet_multiviewx.pt',
+}
+# Names used before 2026-12-19; still recognized so older checkpoint folders keep working.
+LEGACY_CHECKPOINTS = {
+    'wavetrack': ('mvdet_wavetrack_drop60_aabl_pl.pt', 'mvdet_wave_drop60_aabl_pl.pt', 'wavetrack_lite.pt',
+                  'bevnet_wavetrack_lite.pt'),
+    'wildtrack': ('wildtrack_lite.pt', 'bevnet_wildtrack_lite.pt'),
+    'multiviewx': ('multiviewx_lite.pt', 'bevnet_multiviewx_lite.pt'),
 }
 LABELS = {'wavetrack': 'WaveTrack', 'wildtrack': 'Wildtrack', 'multiviewx': 'MultiviewX'}
 
@@ -26,23 +33,24 @@ LABELS = {'wavetrack': 'WaveTrack', 'wildtrack': 'Wildtrack', 'multiviewx': 'Mul
 def checkpoint_dataset(name):
     """Recognize native and lite checkpoint names without loading their tensors.
 
-    WaveTrack experiment files use `<arch>_wave_<variant>.pt`; legacy lite names still work.
+    Current names are `<arch>_<dataset>[_<variant>].pt` (mvdet_wavetrack_drop60_aabl_pl.pt, mvdet_wildtrack.pt);
+    older `<arch>_wave_<variant>.pt` and `<dataset>_lite.pt` names still work.
     """
     if re.fullmatch(r'(bevnet|mvdet|mvdetr)_wave_(meanmax_)?(s4test(_retrain|_drop60(_aabl_pl)?)?|(80-20|full|drop60(_aabl_pl|_aabl|_pl)?)(_e\d+)?)\.(pt|onnx)', name):
         return 'wavetrack'
-    for key, canonical in CHECKPOINTS.items():
-        stem = re.sub(r'\.onnx$', '.pt', name)
-        if stem in (canonical, f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
+    stem = re.sub(r'\.onnx$', '.pt', name)
+    for key in CHECKPOINTS:
+        if stem in (f'{key}_lite.pt', f'bevnet_{key}_lite.pt'):
             return key
-        if re.fullmatch(rf'(bevnet|mvdet|mvdetr)_{key}_lite(_[A-Za-z0-9.-]+)*\.pt', stem):
+        if re.fullmatch(rf'(bevnet|mvdet|mvdetr)_{key}(_lite)?(_[A-Za-z0-9.-]+)*\.pt', stem):
             return key
     return None
 
 
 def default_checkpoint(root, key):
-    candidates = [CHECKPOINTS[key], f'{key}_lite.pt', f'bevnet_{key}_lite.pt']
+    candidates = [CHECKPOINTS[key], *LEGACY_CHECKPOINTS[key]]
     if key != 'wavetrack':
-        candidates.extend((CHECKPOINTS['wavetrack'], 'wavetrack_lite.pt', 'bevnet_wavetrack_lite.pt'))
+        candidates.extend((CHECKPOINTS['wavetrack'], *LEGACY_CHECKPOINTS['wavetrack']))
     for name in candidates:
         if (Path(root) / 'checkpoints' / name).is_file():
             return name

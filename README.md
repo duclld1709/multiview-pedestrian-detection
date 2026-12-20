@@ -110,6 +110,7 @@ Chỉ cần có một trong ba bộ. Với Wildtrack và MultiviewX, dùng **Dir
 
 - Double click vào một view để chỉ xem camera đó và BEV bên cạnh; double click lần nữa để trở về layout trước đó.
 - Trong **Display**, chọn **Shape → Cylinders** để thay bbox bằng hình trụ cao **1,8 m**, bán kính **0,25 m**, đặt tại điểm BEV của mỗi người. Hình trụ dùng calibration của camera và màu của bbox. **People overlays** bật/tắt nhãn ở các view; **Occluded people** cho phép hiện cả người bị che khuất.
+- Nhấn **Space** để Pause / Resume, giống nút ▶/⏸. Phím không có tác dụng khi con trỏ đang ở ô nhập, ô chọn, hoặc khi một menu đang mở.
 - Khi đã **Pause** và frame đang xem có kết quả inference, click vào view rồi nhấn **Tab** để lần lượt chọn từng người; **Shift+Tab** chọn ngược lại. Người được chọn hiện xanh lá trên BEV và bbox/hình trụ ở các view. Chạy tiếp, đổi frame hoặc đổi dataset sẽ xóa lựa chọn. Xem và chọn người khi dừng không chạy inference mới.
 
 ## Checkpoint
@@ -170,7 +171,7 @@ uv pip install --python .\.venv-mvpd\Scripts\python.exe "tensorrt-cu12>=10,<11" 
 
 ## Phím 1–6: phát từ các cảnh dừng
 
-Nhấn **1–6** (hàng số hoặc bàn phím số) để phát từ 6 cảnh dừng (các kịch bản ngắn dưới 1 s, theo thứ tự trong `realtime_demo/scenarios/<dataset>.json`; với WaveTrack: 1 = A 796 s, 2 = B 773 s, 3 = C 752 s, 4 = D 723 s, 5 = T1 660 s, 6 = T2 625 s). Demo dừng nếu đang chạy, thoát kịch bản đang chọn, tua tới thời điểm bắt đầu của cảnh rồi **phát tiếp liên tục** từ đó, thay vì chỉ hiện một frame. Phím không có tác dụng khi con trỏ đang ở ô nhập hoặc ô chọn.
+Nhấn **1–6** (hàng số hoặc bàn phím số) để phát từ 6 cảnh dừng (các kịch bản ngắn dưới 1 s, theo thứ tự trong `realtime_demo/scenarios/<dataset>.json`; với WaveTrack: 1 = 625 s, 2 = 660 s, 3 = 723 s, 4 = 752 s, 5 = 773 s, 6 = 796 s). Demo dừng nếu đang chạy, thoát kịch bản đang chọn, tua tới thời điểm bắt đầu của cảnh rồi **phát tiếp liên tục** từ đó, thay vì chỉ hiện một frame. Phím không có tác dụng khi con trỏ đang ở ô nhập hoặc ô chọn.
 
 ## Causal tracking (hậu xử lý, luôn bật cho drop + AABL + PL)
 
